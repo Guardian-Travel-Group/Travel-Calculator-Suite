@@ -46,14 +46,20 @@ var REPO = path.resolve(__dirname, '..', '..');
 var VERBOSE = process.argv.indexOf('--verbose') !== -1;
 var MARKDOWN = process.argv.indexOf('--markdown') !== -1;
 
-/* Files the parity suite needs, relative to the repo root. The suite resolves
-   the HTA as ../../TCS V5 from web/tests, so the layout must be preserved. */
+/* Files the suites need, relative to the repo root. The parity suite resolves
+   the HTA as ../../TCS V5 from web/tests, so the layout must be preserved.
+   build-parity.test.js additionally reads the two markup/UI files and the
+   golden fixture is required by parity.test.js. */
 var NEEDED = [
   'TCS V5',
+  'web/Webapp.html',
   'web/assets/js/calc.js',
+  'web/assets/js/app.js',
   'web/tests/parity.test.js',
+  'web/tests/build-parity.test.js',
   'web/tests/hta-sandbox.js',
-  'web/tests/legacy-render.js'
+  'web/tests/legacy-render.js',
+  'web/tests/fixtures/refund-golden.json'
 ];
 
 /* ---------------------------------------------------------------------------
@@ -325,6 +331,30 @@ var FAULTS = [
     note: 'would silently skip reconciliation on multi-package receipts'
   },
   {
+    /* B.T's point 6, fault 1: break the derive by reading the WRONG ROW.
+       With one package there is only row 0, so summing every row instead
+       would be invisible on a single-package receipt - this instead derives
+       from a row that does not exist, which is the realistic slip. */
+    id: 'derive-reads-wrong-row',
+    label: 'derive the single-package total from the wrong price row',
+    file: 'web/assets/js/calc.js',
+    find: '      typedTotalPackagePrice = totalPackagePrice;',
+    replace: '      typedTotalPackagePrice = roundMoney(prices[prices.length - 1] * 2);',
+    note: 'a wrong row silently breaks reconciliation on single-package refunds'
+  },
+  {
+    /* B.T's point 6, fault 2: change a user-visible label in ONE build only.
+       parity.test.js cannot see this - it compares calculation output, not
+       markup - so it exists to prove build-parity.test.js bites. */
+    id: 'hta-label-drift',
+    label: 'reword a field label in the HTA only (build-parity must catch it)',
+    file: 'TCS V5',
+    find: '<label for="partialAmountPaid">Amount Paid</label>',
+    replace: '<label for="partialAmountPaid">Amount Received</label>',
+    note: 'single-build label drift; caught by build-parity, invisible to output parity',
+    suite: 'build-parity'
+  },
+  {
     id: 'drop-count-rows-check',
     label: 'drop the Number of Packages vs priced rows check entirely',
     file: 'web/assets/js/calc.js',
@@ -389,19 +419,31 @@ function rmrf(p) {
   } catch (e) { /* temp dir cleanup is best-effort */ }
 }
 
-/* Runs the parity suite in `dir` and parses its own PASSED/FAILED report.
+/* Runs a suite in `dir` and parses its own PASSED/FAILED report.
    `truncated` distinguishes "the suite died" from "the suite ran but its
-   report did not reach us", which are very different diagnoses. */
-function runSuite(dir) {
+   report did not reach us", which are very different diagnoses.
+
+   `suiteName` selects which gate judges a fault. Most faults are judged by
+   parity.test.js (calculation output). Faults that change only USER-VISIBLE
+   TEXT in one build are invisible to it by construction and are judged by
+   build-parity.test.js instead - that is the whole reason that suite exists. */
+var SUITES = {
+  'parity': 'web/tests/parity.test.js',
+  'build-parity': 'web/tests/build-parity.test.js'
+};
+
+function runSuite(dir, suiteName) {
+  var rel = SUITES[suiteName || 'parity'];
   var res = child.spawnSync(
     process.execPath,
-    ['--max-old-space-size=512', path.join(dir, 'web/tests/parity.test.js')],
+    ['--max-old-space-size=512', path.join(dir, rel)],
     { cwd: dir, encoding: 'utf8', timeout: 300000, maxBuffer: 32 * 1024 * 1024 }
   );
   var out = (res.stdout || '') + (res.stderr || '');
-  var mPass = out.match(/^PASSED:\s*(\d+)/m);
-  var mFail = out.match(/^FAILED:\s*(\d+)/m);
-  var sawFailureDetail = /^FAIL \[/m.test(out) || /PARITY BROKEN/.test(out);
+  var mPass = out.match(/^\s*PASSED:\s*(\d+)/m);
+  var mFail = out.match(/^\s*FAILED:\s*(\d+)/m);
+  var sawFailureDetail = /^\s*FAIL[ \[]/m.test(out) || /PARITY BROKEN/.test(out) ||
+    /BUILDS DIVERGE/.test(out);
   return {
     exit: res.status,
     signal: res.signal,
@@ -445,6 +487,20 @@ try {
     hardFail = 'baseline suite is not green: ' + base.failed + ' failing';
   }
 
+  /* The build-parity gate judges the label-drift fault, so it must also be
+     green on the unmutated copy or that detection would be meaningless. */
+  if (!hardFail) {
+    var baseBuild = runSuite(baseDir, 'build-parity');
+    if (baseBuild.crashed || baseBuild.failed === null) {
+      hardFail = 'baseline build-parity did not run cleanly (exit ' + baseBuild.exit + ')';
+      if (VERBOSE) console.log(baseBuild.output);
+    } else if (baseBuild.failed !== 0) {
+      hardFail = 'baseline build-parity is not green: ' + baseBuild.failed + ' failing';
+    } else {
+      console.log('baseline build-parity: ' + baseBuild.passed + ' passed, 0 failed  (clean)');
+    }
+  }
+
   if (!hardFail) {
     console.log('baseline: ' + base.passed + ' passed, ' + base.failed + ' failed  (clean)');
     console.log('');
@@ -470,7 +526,7 @@ try {
         undetected.push(row);
       } else {
         fs.writeFileSync(target, src.replace(f.find, f.replace), 'utf8');
-        var r = runSuite(dir);
+        var r = runSuite(dir, f.suite);
         row.passed = r.passed;
         row.failures = r.failed;
 

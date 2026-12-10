@@ -114,6 +114,16 @@ body.dark .panel {
 .field {
   margin-bottom: 0.9em;
 }
+/* Hint text under a field. Mirrors the web build's .field__hint so both
+   products say the same words in the same place. */
+.fieldHint {
+  font-size: 0.85em;
+  color: #555;
+  margin-top: 0.25em;
+}
+body.dark .fieldHint {
+  color: #aaa;
+}
 label {
   display: block;
   font-weight: bold;
@@ -269,6 +279,9 @@ var MAX_PACKAGES = 50;
 /* Non-refundable share of each package price. Fixed policy, not an input:
    one constant for both the single-package and per-package refund paths. */
 var REFUND_NONREFUNDABLE_RATE = 0.20;
+/* Holds the operator's typed Total Package Price while single-package mode
+   hides the field, so switching back to several packages restores it. */
+var stashedTotalPackagePrice = "";
 
 /* isNaN() alone does not reject Infinity, so every numeric field is checked
    with this before it reaches arithmetic, a loop, or an array allocation. */
@@ -367,10 +380,8 @@ function getBaseFontPx() {
 
 function showTab(tabName) {
   byId("paymentsTab").className = "tabPane" + (tabName === "payments" ? " active" : "");
-  byId("refundTab").className = "tabPane" + (tabName === "refund" ? " active" : "");
   byId("partialRefundTab").className = "tabPane" + (tabName === "partialRefund" ? " active" : "");
   byId("paymentsTabBtn").className = "tabBtn" + (tabName === "payments" ? " active" : "");
-  byId("refundTabBtn").className = "tabBtn" + (tabName === "refund" ? " active" : "");
   byId("partialRefundTabBtn").className = "tabBtn" + (tabName === "partialRefund" ? " active" : "");
   setPanelHeights();
 }
@@ -387,9 +398,11 @@ function setPanelHeights() {
   document.body.style.fontSize = responsiveFontPx + "px";
   var fontPx = getBaseFontPx();
 
+  /* Group 2 belonged to the old Refund Calculator tab, merged away by spec
+     item 1. Its panes no longer exist, so the entry is gone rather than left
+     to be skipped by the !leftCol guard below. */
   var groups = [
     { left: "leftCol1", right: "rightCol1", summary: "summaryPanel1", results: "resultsPanel1", box: "resultsBox1" },
-    { left: "leftCol2", right: "rightCol2", summary: "summaryPanel2", results: "resultsPanel2", box: "resultsBox2" },
     { left: "leftCol3", right: "rightCol3", summary: "summaryPanel3", results: "resultsPanel3", box: "resultsBox3" }
   ];
 
@@ -611,73 +624,6 @@ function resetPayments() {
   updateDepositInputs();
 }
 
-function calculateRefund() {
-  var totalCost = parseMoney(byId("refundTotalCost").value);
-  var amountPaid = parseMoney(byId("refundAmountPaid").value);
-  var tpp = parseMoney(byId("refundTpp").value);
-
-  byId("errorBox2").innerHTML = "";
-  byId("summaryBox2").innerHTML = "";
-  byId("resultsBox2").innerHTML = "";
-
-  if (isNaN(totalCost) || isNaN(amountPaid) || isNaN(tpp)) {
-    byId("errorBox2").innerHTML = "Please enter valid non-negative numbers.";
-    setPanelHeights();
-    return;
-  }
-  /* Reject Infinity, which isNaN allows through into the refund arithmetic. */
-  if (!isFiniteNumber(totalCost) || !isFiniteNumber(amountPaid) || !isFiniteNumber(tpp)) {
-    byId("errorBox2").innerHTML = "Please enter valid non-negative numbers.";
-    setPanelHeights();
-    return;
-  }
-  if (totalCost < 0 || amountPaid < 0 || tpp < 0) {
-    byId("errorBox2").innerHTML = "Negative values are not allowed.";
-    setPanelHeights();
-    return;
-  }
-
-  var twentyPercent = roundMoney(totalCost * REFUND_NONREFUNDABLE_RATE);
-  var nonRefundable = roundMoney(tpp + twentyPercent);
-  var refund = roundMoney(Math.max(amountPaid - nonRefundable, 0));
-  var now = new Date();
-  var stamp = now.getFullYear() + "-" +
-    ("0" + (now.getMonth() + 1)).slice(-2) + "-" +
-    ("0" + now.getDate()).slice(-2) + " " +
-    ("0" + now.getHours()).slice(-2) + ":" +
-    ("0" + now.getMinutes()).slice(-2) + ":" +
-    ("0" + now.getSeconds()).slice(-2);
-
-  var summaryHtml = "";
-  summaryHtml += '<div class="summaryRow"><strong>Calculation time:</strong> ' + stamp + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Total Package Cost:</strong> ' + formatMoney(totalCost) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Amount Paid:</strong> ' + formatMoney(amountPaid) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>TPP:</strong> ' + formatMoney(tpp) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>20% of Package Cost:</strong> ' + formatMoney(twentyPercent) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Non-Refundable (TPP + 20%):</strong> ' + formatMoney(nonRefundable) + '</div>';
-
-  var resultHtml = "";
-  resultHtml += '<div class="lineItem"><strong>Refund Due:</strong> ' + formatMoney(refund) + '</div>';
-  if (refund === 0) {
-    resultHtml += '<div class="lineItem">No refund is due.</div>';
-  }
-  resultHtml += '<div class="lineItem"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>';
-
-  byId("summaryBox2").innerHTML = summaryHtml;
-  byId("resultsBox2").innerHTML = resultHtml;
-  setPanelHeights();
-}
-
-function resetRefund() {
-  byId("refundTotalCost").value = "";
-  byId("refundAmountPaid").value = "";
-  byId("refundTpp").value = "";
-  byId("summaryBox2").innerHTML = "";
-  byId("resultsBox2").innerHTML = "";
-  byId("errorBox2").innerHTML = "";
-  setPanelHeights();
-}
-
 function updatePartialPackageInputs() {
   var count = parseInt(byId("partialPackageCount").value, 10);
   var wrap = byId("partialPackageInputs");
@@ -722,12 +668,23 @@ function updatePartialPackageInputs() {
 function syncSinglePackageMode() {
   var row = byId("partialTotalPackagePriceField");
   if (!row) return;
+  var field = byId("partialTotalPackagePrice");
   var count = parseInt(byId("partialPackageCount").value, 10);
   if (count === 1) {
+    /* Remember what the operator typed before hiding the field, so switching
+       3 -> 1 -> 3 restores it instead of stranding a blank. The engine
+       derives from the single row while the field is blank. */
+    if (field.value !== "") {
+      stashedTotalPackagePrice = field.value;
+    }
     row.style.display = "none";
-    byId("partialTotalPackagePrice").value = "";
+    field.value = "";
   } else {
     row.style.display = "";
+    if (field.value === "" && stashedTotalPackagePrice !== "") {
+      field.value = stashedTotalPackagePrice;
+      stashedTotalPackagePrice = "";
+    }
   }
 }
 
@@ -950,6 +907,9 @@ function resetPartialRefund() {
   byId("partialTpp").value = "481";
   byId("partialTotalPackagePrice").value = "";
   byId("partialAmountPaid").value = "";
+  /* Clear the stash as well, or Reset would resurrect a total the operator
+     typed before the reset. */
+  stashedTotalPackagePrice = "";
   byId("errorBox3").innerHTML = "";
   byId("summaryBox3").innerHTML = "";
   byId("resultsBox3").innerHTML = "";
@@ -982,8 +942,7 @@ window.onresize = function() { setPanelHeights(); };
 
     <div class="tabs">
       <button id="paymentsTabBtn" class="tabBtn active" onclick="showTab('payments')">Payment Calculator</button>
-      <button id="refundTabBtn" class="tabBtn" onclick="showTab('refund')">Refund Calculator</button>
-      <button id="partialRefundTabBtn" class="tabBtn" onclick="showTab('partialRefund')">Partial Package Refunds</button>
+      <button id="partialRefundTabBtn" class="tabBtn" onclick="showTab('partialRefund')">Complete Refund Calculator</button>
     </div>
 
     <div id="paymentsTab" class="tabPane active">
@@ -1004,10 +963,12 @@ window.onresize = function() { setPanelHeights(); };
             <div class="field" id="depositPercentWrap">
               <label for="depositPercent">Custom Deposit Percentage</label>
               <input id="depositPercent" type="text" value="20" onkeyup="calculatePayments()" />
+              <div class="fieldHint">Percent of the package price.</div>
             </div>
             <div class="field" id="depositAmountWrap" style="display:none;">
               <label for="depositAmount">Custom Deposit Dollar Amount</label>
               <input id="depositAmount" type="text" value="500" onkeyup="calculatePayments()" />
+              <div class="fieldHint">Rounded to the nearest dollar.</div>
             </div>
             <div class="field">
               <label for="totalPayments">Total Number of Payments</label>
@@ -1039,84 +1000,28 @@ window.onresize = function() { setPanelHeights(); };
       </div>
     </div>
 
-    <div id="refundTab" class="tabPane">
-      <div class="layout">
-        <div class="col" id="leftCol2">
-          <div class="panel">
-            <div class="field">
-              <label for="refundTotalCost">Total Package Cost</label>
-              <input id="refundTotalCost" type="text" value="" onkeyup="calculateRefund()" />
-            </div>
-            <div class="field">
-              <label for="refundAmountPaid">Amount Participant Paid</label>
-              <input id="refundAmountPaid" type="text" value="" onkeyup="calculateRefund()" />
-            </div>
-            <div class="field">
-              <label for="refundTpp">TPP Amount</label>
-              <input id="refundTpp" type="text" value="" onkeyup="calculateRefund()" />
-            </div>
-            <button class="primary" onclick="calculateRefund()">Calculate</button>
-            <button onclick="resetRefund()">Clear</button>
-            <div class="error" id="errorBox2"></div>
-            <div class="note">Non-refundable is calculated as TPP + 20% of Total Package Cost.</div>
-          </div>
-
-          <div class="panel">
-            <h2>Instructions</h2>
-            <div class="instructionsBox">
-Step 1: Total Package Cost
-- Enter the cost of occupancy packages only
-- Do NOT include TPP in this total
-- If there are multiple packages, add them together first
-
-Step 2: Amount Paid
-- Go to the Transaction Summary
-- Locate the line labeled "Amount Paid"
-- Enter that amount
-
-Step 3: TPP Cost
-- Enter the total cost of the Trip Protection Plan
-- If there are multiple TPPs, add them together before entering
-
-Step 4: Calculate
-- Click the "Calculate" button
-- The refund amount will appear at the bottom
-            </div>
-          </div>
-        </div>
-
-        <div class="col colRight" id="rightCol2">
-          <div class="panel" id="summaryPanel2">
-            <h2>Summary</h2>
-            <div id="summaryBox2"></div>
-          </div>
-          <div class="panel" id="resultsPanel2">
-            <h2>Refund Result</h2>
-            <div id="resultsBox2"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <div id="partialRefundTab" class="tabPane">
       <div class="layout">
         <div class="col" id="leftCol3">
           <div class="panel">
             <div class="field">
               <label for="partialPackageCount">Number of Packages</label>
-              <input id="partialPackageCount" type="text" value="5" onkeyup="updatePartialPackageInputs()" />
+              <input id="partialPackageCount" type="text" value="5" onkeyup="updatePartialPackageInputs()" onchange="updatePartialPackageInputs()" />
+              <div class="fieldHint">Maximum 50.</div>
             </div>
             <div class="field">
               <label for="partialTpp">TPP Amount Per Package</label>
               <input id="partialTpp" type="text" value="481" onkeyup="calculatePartialRefund()" />
             </div>
             <div class="field" id="partialTotalPackagePriceField">
-              <label for="partialTotalPackagePrice">Total Package Price (does not include TPP)</label>
+              <label for="partialTotalPackagePrice">Total Package Price</label>
               <input id="partialTotalPackagePrice" type="text" value="" onkeyup="calculatePartialRefund()" />
+              <div class="fieldHint">Does not include TPP.</div>
             </div>
             <div class="field">
-              <label for="partialAmountPaid">Amount Paid (total received, including TPP)</label>
+              <label for="partialAmountPaid">Amount Paid</label>
               <input id="partialAmountPaid" type="text" value="" onkeyup="calculatePartialRefund()" />
+              <div class="fieldHint">Total received, including TPP.</div>
             </div>
             <div id="partialPackageInputs"></div>
             <button class="primary" onclick="calculatePartialRefund()">Calculate</button>
@@ -1174,7 +1079,7 @@ Step 5: Calculate
             <div id="summaryBox3"></div>
           </div>
           <div class="panel" id="resultsPanel3">
-            <h2>Partial Refund Results</h2>
+            <h2>Refund Results</h2>
             <div id="resultsBox3"></div>
           </div>
         </div>

@@ -333,10 +333,12 @@
 
       var rows = el('dl', 'pkg-result__rows');
       /* A package without TPP is not refundable, so the TPP/percentage
-         breakdown would be misleading: show the price and the reason. */
+         breakdown would be misleading: show the price and the reason.
+         Wording is character-identical to the HTA's line, asserted by
+         build-parity.test.js, because Cody teaches from both builds. */
       var pairs = pkg.hadTpp === false
         ? [['Package Price', fm(pkg.price)],
-           ['TPP', 'Not purchased - package not refundable']]
+           ['No TPP purchased - this package is not refundable', '']]
         : [['Package Price', fm(pkg.price)],
            ['Estimated Paid Toward Package', fm(pkg.allocatedPaid)],
            ['TPP Non-Refundable', fm(pkg.tpp)],
@@ -462,14 +464,28 @@
      package's price, so showing it asks the operator to match a figure against
      itself. Hide the field and leave it BLANK - calc.js derives the value from
      the single price row, and the HTA does the same, so both builds require
-     exactly the same inputs. */
+     exactly the same inputs.
+
+     The typed value is stashed first so switching 3 -> 1 -> 3 restores what
+     the operator entered instead of stranding a blank. */
+  var stashedTotalPackagePrice = '';
+
   function syncSinglePackageMode() {
-    var field = byId('partialTotalPackagePriceField');
-    if (!field) return;
+    var wrap = byId('partialTotalPackagePriceField');
+    if (!wrap) return;
+    var field = byId('partialTotalPackagePrice');
     var count = parseInt(byId('partialPackageCount').value, 10);
-    var single = count === 1;
-    field.style.display = single ? 'none' : '';
-    if (single) byId('partialTotalPackagePrice').value = '';
+    if (count === 1) {
+      if (field.value !== '') stashedTotalPackagePrice = field.value;
+      wrap.style.display = 'none';
+      field.value = '';
+    } else {
+      wrap.style.display = '';
+      if (field.value === '' && stashedTotalPackagePrice !== '') {
+        field.value = stashedTotalPackagePrice;
+        stashedTotalPackagePrice = '';
+      }
+    }
   }
 
   function resetPartialRefund() {
@@ -478,6 +494,9 @@
     byId('partialTpp').value = d.tpp;
     byId('partialTotalPackagePrice').value = d.totalPackagePrice;
     byId('partialAmountPaid').value = d.amountPaid;
+    /* Clear the stash too, or Reset would resurrect a total the operator
+       typed before the reset. */
+    stashedTotalPackagePrice = '';
     setError(byId('errorBox3'), '');
     clear(byId('summaryBox3'));
     clear(byId('resultsBox3'));

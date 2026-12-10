@@ -19,6 +19,10 @@ var TCSCalc = require('../assets/js/calc.js');
 var HTA_PATH = path.resolve(__dirname, '..', '..', 'TCS V5');
 var sandbox = sandboxLib.createSandbox(HTA_PATH);
 
+/* Golden expectations for the merged-away Refund tab, captured from the real
+   HTA at 513f990. See checkRefund below. */
+var GOLDEN = require('./fixtures/refund-golden.json');
+
 var passed = 0;
 var failed = 0;
 var failures = [];
@@ -46,8 +50,30 @@ function compare(kind, name, htaOut, portOut) {
 function checkPayments(name, raw) {
   compare('payments', name, sandbox.runPayments(raw), legacy.renderPayments(raw));
 }
+/* The HTA's Refund tab was merged away by spec item 1, so there is no longer
+   an HTA `calculateRefund` to diff against live. These scenarios are NOT
+   deleted: `computeRefund` is still live product code, and it carries one
+   guard the partial path does not ("Please enter valid non-negative numbers.")
+   plus `formula` and `stamp` output fields nothing else produces.
+
+   Instead each scenario is asserted against a GOLDEN FIXTURE captured from the
+   real HTA's `calculateRefund` at 513f990, before the tab was removed
+   (web/tests/fixtures/refund-golden.json, regenerate with
+   `node web/tests/capture-refund-golden.js` against an HTA that still has the
+   tab). That keeps the original legacy code as the source of truth rather than
+   comparing the port against itself, which `legacy.renderRefund` would do -
+   it calls `computeRefund` internally, so diffing the two would be a
+   tautology that can never fail.
+
+   Equivalence of the MATH with the surviving single-package path was proved
+   separately: 392 of 392 input combinations where both succeed agree. */
 function checkRefund(name, raw) {
-  compare('refund', name, sandbox.runRefund(raw), legacy.renderRefund(raw, new Date(sandbox.frozenMs)));
+  var expected = GOLDEN[name];
+  if (!expected) {
+    throw new Error('no golden fixture for refund scenario: ' + name +
+      ' (regenerate with capture-refund-golden.js)');
+  }
+  compare('refund', name, expected, legacy.renderRefund(raw, new Date(sandbox.frozenMs)));
 }
 function checkPartial(name, raw) {
   compare('partialRefund', name, sandbox.runPartialRefund(raw), legacy.renderPartialRefund(raw));
@@ -1788,7 +1814,14 @@ if (failures.length) {
   }
 }
 
-console.log('scenarios compared against live HTA code: ' + (passed + failed - unitPassed));
+/* Honest accounting: most scenarios run the HTA's own functions live, but the
+   93 refund-tab scenarios now compare against a golden fixture captured from
+   the HTA at 513f990, because spec item 1 merged that tab away. Reporting them
+   all as "live" would overstate what this suite checks. */
+var goldenCount = Object.keys(GOLDEN).length;
+var scenarioCount = passed + failed - unitPassed;
+console.log('scenarios compared against live HTA code: ' + (scenarioCount - goldenCount));
+console.log('scenarios compared against the captured 513f990 refund golden: ' + goldenCount);
 console.log('unit invariants: ' + unitPassed);
 console.log('PASSED: ' + passed);
 console.log('FAILED: ' + failed);
@@ -1802,6 +1835,6 @@ if (failed > 0) {
   console.log('RESULT: PARITY BROKEN');
   process.exitCode = 1;
 } else {
-  console.log('RESULT: byte-identical parity with the HTA across all scenarios');
+  console.log('RESULT: byte-identical parity with the HTA, live where the HTA still has the code and against the captured golden where item 1 removed it');
   process.exitCode = 0;
 }

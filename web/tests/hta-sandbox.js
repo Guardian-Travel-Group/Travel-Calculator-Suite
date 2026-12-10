@@ -17,17 +17,15 @@ var vm = require('vm');
    inputs) returns null from getElementById, which faithfully reproduces the
    HTA's `if (!priceInput) continue;` branch. */
 var STATIC_IDS = [
-  'paymentsTab', 'refundTab', 'partialRefundTab',
-  'paymentsTabBtn', 'refundTabBtn', 'partialRefundTabBtn',
+  'paymentsTab', 'partialRefundTab',
+  'paymentsTabBtn', 'partialRefundTabBtn',
   'darkMode',
   'leftCol1', 'rightCol1', 'summaryPanel1', 'resultsPanel1', 'resultsBox1', 'summaryBox1', 'errorBox1',
-  'leftCol2', 'rightCol2', 'summaryPanel2', 'resultsPanel2', 'resultsBox2', 'summaryBox2', 'errorBox2',
   'leftCol3', 'rightCol3', 'summaryPanel3', 'resultsPanel3', 'resultsBox3', 'summaryBox3', 'errorBox3',
   'packagePrice', 'depositType', 'depositPercent', 'depositAmount', 'totalPayments',
   'firstMatchesDeposit', 'depositPercentWrap', 'depositAmountWrap',
-  'refundTotalCost', 'refundAmountPaid', 'refundTpp',
   'partialPackageCount', 'partialTpp',
-  'partialTotalPackagePrice', 'partialAmountPaid',
+  'partialTotalPackagePrice', 'partialTotalPackagePriceField', 'partialAmountPaid',
   'partialPackageInputs'
 ];
 
@@ -146,13 +144,12 @@ function createSandbox(htaPath, options) {
     };
   }
 
-  function runRefund(raw) {
-    set('refundTotalCost', raw.totalCost);
-    set('refundAmountPaid', raw.amountPaid);
-    set('refundTpp', raw.tpp);
-    context.calculateRefund();
-    return { error: read('errorBox2'), summary: read('summaryBox2'), results: read('resultsBox2') };
-  }
+  /* runRefund is intentionally GONE. The HTA's Refund tab was merged away by
+     spec item 1, so `calculateRefund` no longer exists to drive. The refund
+     scenarios now assert against web/tests/fixtures/refund-golden.json, which
+     was captured from this very sandbox while the tab still existed; see
+     capture-refund-golden.js. Re-adding a stub here would silently turn those
+     93 scenarios into no-ops. */
 
   function runPartialRefund(raw) {
     clearPackageRows();
@@ -176,7 +173,6 @@ function createSandbox(htaPath, options) {
     context: context,
     frozenMs: frozenMs,
     runPayments: runPayments,
-    runRefund: runRefund,
     runPartialRefund: runPartialRefund
   };
 }

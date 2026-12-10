@@ -1,0 +1,346 @@
+/*!
+ * build-parity.test.js - asserts the HTA and the web build present the SAME
+ * USER-VISIBLE STRINGS.
+ *
+ * WHY THIS EXISTS
+ *
+ * parity.test.js compares calculation OUTPUT for given raw inputs. Both builds
+ * share calc.js semantics, so they agree on arithmetic perfectly - and reported
+ * 715 passed / 0 failed while the HTA still shipped three tabs, different field
+ * labels, and a different non-TPP receipt line. Every one of those divergences
+ * lives in the UI layer: which tabs exist, which fields are visible, what the
+ * labels say. Output parity cannot see any of it.
+ *
+ * So this suite reads both builds as TEXT and diffs the strings an operator
+ * actually reads. It is deliberately dumb: no DOM, no execution, just
+ * extraction and comparison, because the thing being protected is that two
+ * separately-maintained files keep saying the same words.
+ *
+ * Cody is teaching new staff from both builds. Two products that look
+ * different are worse than either alone.
+ */
+'use strict';
+
+var fs = require('fs');
+var path = require('path');
+var assert = require('assert');
+
+var ROOT = path.resolve(__dirname, '..', '..');
+var HTA = fs.readFileSync(path.join(ROOT, 'TCS V5'), 'utf8');
+var WEBAPP = fs.readFileSync(path.join(ROOT, 'web', 'Webapp.html'), 'utf8');
+var APPJS = fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'app.js'), 'utf8');
+var CALCJS = fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'calc.js'), 'utf8');
+
+var failures = [];
+var checks = 0;
+
+function check(name, fn) {
+  checks++;
+  try {
+    fn();
+    console.log('  ok   ' + name);
+  } catch (e) {
+    failures.push({ name: name, message: e.message });
+    console.log('  FAIL ' + name);
+    console.log('       ' + String(e.message).split('\n').join('\n       '));
+  }
+}
+
+/* ---------- extraction helpers ----------
+   Entities are decoded so '&#8212;' in one build and a literal character in
+   the other are not reported as a difference in WORDING. */
+function decode(s) {
+  return String(s)
+    .replace(/&#8212;/g, '\u2014')
+    .replace(/&#8220;/g, '\u201c')
+    .replace(/&#8221;/g, '\u201d')
+    .replace(/&#8217;/g, '\u2019')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/* Tab button labels, in document order. */
+function htaTabs() {
+  var out = [];
+  var re = /<button[^>]*class="tabBtn[^"]*"[^>]*>([^<]*)<\/button>/g;
+  var m;
+  while ((m = re.exec(HTA))) out.push(decode(m[1]));
+  return out;
+}
+function webTabs() {
+  var out = [];
+  var re = /<button[^>]*class="tab"[^>]*>([^<]*)<\/button>/g;
+  var m;
+  while ((m = re.exec(WEBAPP))) out.push(decode(m[1]));
+  return out;
+}
+
+/* Field labels keyed by the input id they are `for`, so a label can be
+   compared against its counterpart rather than by position. */
+function labelsByFor(src) {
+  var out = {};
+  var re = /<label[^>]*for="([^"]+)"[^>]*>([\s\S]*?)<\/label>/g;
+  var m;
+  while ((m = re.exec(src))) {
+    var id = m[1];
+    /* Strip any nested markup (the web build puts hints in a child span). */
+    var text = decode(m[2].replace(/<[^>]*>/g, ' '));
+    if (id.indexOf("' +") !== -1) continue;   /* generated rows, handled below */
+    out[id] = text;
+  }
+  return out;
+}
+
+/* Hint text, keyed by the field id it belongs to. The HTA and the web build
+   are allowed to MARK UP hints differently; the words must match. */
+function hints(src) {
+  var out = {};
+  /* web: <label for=x>Label</label> ... <span class="field__hint">Text</span>
+     hta: <div class="fieldHint">Text</div> inside the same .field block */
+  var blocks = src.split(/<div class="field"/);
+  blocks.forEach(function (b) {
+    var idM = /id="([^"]+)"/.exec(b);
+    var hintM = /class="(?:field__hint|fieldHint)"[^>]*>([\s\S]*?)</.exec(b);
+    if (idM && hintM) out[idM[1]] = decode(hintM[1]);
+  });
+  return out;
+}
+
+/* Every quoted sentence an operator can see as an ERROR. Both builds must be
+   able to produce exactly the same set.
+
+   Matching is anchored on the opening quote so a sentence is only taken when
+   it starts a string literal; an earlier, looser version matched mid-string
+   and dragged in labels, hint text and even a fragment of JS
+   ("Error(byId('errorBox3'), 'Number of packages...").
+
+   Markup-wrapped messages are handled by stripping a leading HTML tag, which
+   is how the HTA emits its inline notices
+   ('<div class="lineItem">Check the package...</div>'). */
+function errorStrings(src) {
+  var out = [];
+  var seen = {};
+  function take(raw) {
+    var s = decode(String(raw).replace(/^<[^>]+>/, ''));
+    if (!/^[A-Z][a-z]/.test(s)) return;
+    if (NON_ERROR.indexOf(s) !== -1) return;
+    if (seen[s]) return;
+    seen[s] = true;
+    out.push(s);
+  }
+
+  /* (a) plain string literals: "Negative values are not allowed." */
+  var re = /(["'])((?:<[^>]+>)?[A-Z][^"']{18,200}?[.?])\1/g;
+  var m;
+  while ((m = re.exec(src))) take(m[2]);
+
+  /* (b) messages wrapped in markup that itself contains quotes, which breaks
+         the quote-anchored match above. The HTA emits its inline notices this
+         way: '<div class="lineItem">Check the package ...</div>'. */
+  var re2 = /<(?:div|span|strong)[^>]*>([A-Z][^<"']{18,200}?[.?])</g;
+  while ((m = re2.exec(src))) take(m[1]);
+
+  return out.sort();
+}
+
+/* Operator-visible text that is NOT an error message. Compared separately by
+   the label and hint checks above, so including it here would double-count and
+   make this check noisy. */
+var NON_ERROR = [
+  'Does Payment 1 Match the Deposit?',
+  'Does not include TPP.',
+  'Percent of the package price.',
+  'Rounded to the nearest dollar.',
+  'Total received, including TPP.',
+  'Maximum 50.',
+  'Use either a percentage-based deposit or a fixed dollar deposit.',
+  "The non-refundable percentage is calculated separately from each package's own price. TPP is non-refundable per package."
+];
+
+/* Strings that belong to code with no counterpart in the other build, and so
+   cannot be compared. Each one needs a reason. */
+var UNPAIRED = {
+  /* computeRefund is still live engine code and still unit-tested, but the
+     HTA's Refund TAB was merged away by spec item 1, so the HTA no longer has
+     a UI that can surface this message. */
+  'Please enter valid non-negative numbers.': 'computeRefund has no HTA tab after the item-1 merge'
+};
+
+function diffSets(aName, a, bName, b) {
+  var onlyA = a.filter(function (x) { return b.indexOf(x) === -1; });
+  var onlyB = b.filter(function (x) { return a.indexOf(x) === -1; });
+  var msg = '';
+  if (onlyA.length) msg += '\nonly in ' + aName + ':\n  - ' + onlyA.join('\n  - ');
+  if (onlyB.length) msg += '\nonly in ' + bName + ':\n  - ' + onlyB.join('\n  - ');
+  return msg;
+}
+
+console.log('');
+console.log('Travel Calculator Suite - BUILD parity (user-visible strings)');
+console.log('HTA : ' + path.join(ROOT, 'TCS V5'));
+console.log('web : ' + path.join(ROOT, 'web', 'Webapp.html'));
+console.log('');
+
+/* ---------- 1. tabs ---------- */
+check('both builds expose the same tabs, in the same order', function () {
+  var h = htaTabs();
+  var w = webTabs();
+  assert.deepStrictEqual(h, w,
+    'tab labels differ\n  HTA: ' + JSON.stringify(h) + '\n  web: ' + JSON.stringify(w));
+});
+
+check('neither build still exposes a separate Refund Calculator tab', function () {
+  var all = htaTabs().concat(webTabs());
+  var stale = all.filter(function (t) {
+    return t === 'Refund Calculator' || t === 'Partial Package Refunds';
+  });
+  assert.deepStrictEqual(stale, [],
+    'spec item 1 merges these away; still present: ' + JSON.stringify(stale));
+});
+
+/* ---------- 2. field labels ---------- */
+check('shared field labels are identical', function () {
+  var h = labelsByFor(HTA);
+  var w = labelsByFor(WEBAPP);
+  var shared = Object.keys(w).filter(function (k) { return h[k] !== undefined; });
+  assert.ok(shared.length >= 8, 'expected to compare the real form, got ' + shared.length);
+  var bad = [];
+  shared.forEach(function (k) {
+    if (h[k] !== w[k]) bad.push(k + '\n      HTA: "' + h[k] + '"\n      web: "' + w[k] + '"');
+  });
+  assert.strictEqual(bad.length, 0, 'label text differs for:\n    ' + bad.join('\n    '));
+});
+
+check('no orphaned refund-tab fields remain in either build', function () {
+  var orphans = ['refundTotalCost', 'refundAmountPaid', 'refundTpp'];
+  var present = orphans.filter(function (id) {
+    return new RegExp('id="' + id + '"').test(HTA) || new RegExp('id="' + id + '"').test(WEBAPP);
+  });
+  assert.deepStrictEqual(present, [],
+    'these belong to the merged-away tab: ' + JSON.stringify(present));
+});
+
+check('the old refund tab\'s labels are gone from both builds', function () {
+  var stale = ['Total Package Cost', 'Amount Participant Paid'];
+  var found = [];
+  stale.forEach(function (s) {
+    if (HTA.indexOf('>' + s + '<') !== -1) found.push('HTA: ' + s);
+    if (WEBAPP.indexOf('>' + s + '<') !== -1) found.push('web: ' + s);
+  });
+  assert.deepStrictEqual(found, [], 'stale labels: ' + JSON.stringify(found));
+});
+
+/* ---------- 3. hints ---------- */
+check('field hints are identical and in the same place', function () {
+  var h = hints(HTA);
+  var w = hints(WEBAPP);
+  var keys = Object.keys(w).concat(Object.keys(h)).filter(function (v, i, a) {
+    return a.indexOf(v) === i;
+  });
+  assert.ok(keys.length >= 2, 'expected the TPP hints, found ' + JSON.stringify(keys));
+  var bad = [];
+  keys.forEach(function (k) {
+    if (h[k] !== w[k]) {
+      bad.push(k + '\n      HTA: ' + JSON.stringify(h[k]) + '\n      web: ' + JSON.stringify(w[k]));
+    }
+  });
+  assert.strictEqual(bad.length, 0, 'hint text differs for:\n    ' + bad.join('\n    '));
+});
+
+check('both hints say TPP is excluded from price and included in paid', function () {
+  var w = hints(WEBAPP);
+  var joined = Object.keys(w).map(function (k) { return w[k]; }).join(' | ');
+  assert.ok(/does not include tpp/i.test(joined), 'missing the price hint: ' + joined);
+  assert.ok(/including tpp/i.test(joined), 'missing the paid hint: ' + joined);
+});
+
+/* ---------- 4. error messages ---------- */
+check('operator-facing error sentences match between builds', function () {
+  var h = errorStrings(HTA);
+  /* The web build splits these across the engine (calc.js) and the UI layer
+     (app.js) - e.g. "Number of packages must be at least 1." is raised while
+     rendering rows, not while calculating. Comparing against calc.js alone
+     under-reports, so both sources are considered together. */
+  var w = errorStrings(CALCJS + '\n' + APPJS).filter(function (s) {
+    return !UNPAIRED[s];
+  });
+  assert.ok(h.length >= 6, 'extracted too few HTA errors: ' + h.length);
+  var d = diffSets('HTA', h, 'web (calc.js + app.js)', w);
+  assert.strictEqual(d, '', 'error wording differs:' + d);
+});
+
+/* ---------- 5. receipt wording ---------- */
+check('the non-TPP receipt line is worded identically in both builds', function () {
+  var re = /No TPP purchased - this package is not refundable/;
+  assert.ok(re.test(HTA), 'HTA is missing the agreed non-TPP line');
+  assert.ok(re.test(APPJS), 'app.js is missing the agreed non-TPP line');
+  /* and the superseded wording is gone */
+  assert.ok(!/Not purchased - package not refundable/.test(APPJS),
+    'app.js still carries the old divergent wording');
+});
+
+check('button text matches between builds', function () {
+  function btns(src, re) {
+    var out = [];
+    var m;
+    while ((m = re.exec(src))) out.push(decode(m[1]));
+    return out.sort().filter(function (v, i, a) { return a.indexOf(v) === i; });
+  }
+  var h = btns(HTA, /<button[^>]*onclick="(?:calculate|reset)[^"]*"[^>]*>([^<]*)<\/button>/g);
+  var w = btns(WEBAPP, /<button[^>]*class="btn[^"]*"[^>]*>([^<]*)<\/button>/g);
+  var d = diffSets('HTA', h, 'web', w);
+  assert.strictEqual(d, '', 'button text differs:' + d);
+});
+
+/* ---------- 6. single-package mode exists in BOTH UIs ---------- */
+check('both builds hide Total Package Price when there is one package', function () {
+  assert.ok(/partialTotalPackagePriceField/.test(HTA),
+    'the HTA has no wrapper id to hide');
+  assert.ok(/partialTotalPackagePriceField/.test(WEBAPP),
+    'the web build has no wrapper id to hide');
+  assert.ok(/function syncSinglePackageMode/.test(HTA),
+    'the HTA never hides the field');
+  assert.ok(/syncSinglePackageMode/.test(APPJS),
+    'the web build never hides the field');
+});
+
+check('panel headings match between builds', function () {
+  /* The HTA uses <h2> for panel headings and the web build uses <h3>; the
+     LEVEL is a styling choice, the WORDS are what an operator reads. This
+     check was added after a screenshot showed the HTA saying "Partial Refund
+     Results" while the web build said "Refund Results" - the label, hint and
+     tab checks all passed, because none of them looked at headings. */
+  function heads(src, re) {
+    var out = [];
+    var m;
+    while ((m = re.exec(src))) out.push(decode(m[1]));
+    return out.sort().filter(function (v, i, a) { return a.indexOf(v) === i; });
+  }
+  var h = heads(HTA, /<h2>([^<]*)<\/h2>/g);
+  var w = heads(WEBAPP, /<h3>([^<]*)<\/h3>/g);
+  /* Headings that exist only in the web build's richer form layout are not a
+     divergence in WORDING; the HTA has no equivalent sub-panel. */
+  var WEB_ONLY = ['Booking details', 'Receipt details', 'Package prices'];
+  w = w.filter(function (x) { return WEB_ONLY.indexOf(x) === -1; });
+  /* The HTA keeps a long-form Instructions panel; the web build renders the
+     same content inside the tab body rather than as a titled panel. */
+  h = h.filter(function (x) { return x !== 'Instructions'; });
+  var d = diffSets('HTA', h, 'web', w);
+  assert.strictEqual(d, '', 'panel heading wording differs:' + d);
+});
+
+console.log('');
+console.log('checks: ' + checks);
+console.log('PASSED: ' + (checks - failures.length));
+console.log('FAILED: ' + failures.length);
+if (failures.length) {
+  console.log('');
+  console.log('RESULT: BUILDS DIVERGE - an operator sees two different products');
+  process.exit(1);
+}
+console.log('');
+console.log('RESULT: both builds present identical user-visible strings');

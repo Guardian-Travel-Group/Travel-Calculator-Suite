@@ -1,0 +1,467 @@
+{
+  "typical": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "exact zero refund": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $981.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "one cent above zero": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $981.01</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.01</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "one cent below zero": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $980.99</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "floored at zero": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $100.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "all zeros": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $0.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $0.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $0.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $0.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "zero tpp": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $500.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $2000.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "zero cost": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $0.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $100.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $0.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $100.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $400.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "paid above cost": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "rounding .005 up": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $1000.05</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $200.01</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $200.01</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $299.99</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "rounding odd cents": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $4923.33</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $3000.77</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.19</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $984.67</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1465.86</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1534.91</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "20% of odd cents": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $333.33</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $300.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $66.67</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $66.67</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $233.33</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "half cent base": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $0.05</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $1.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $0.01</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $0.01</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.99</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "tiny values": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $0.01</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $0.01</div><div class=\"summaryRow\"><strong>TPP:</strong> $0.01</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $0.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $0.01</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "large values": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $999999.99</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $888888.88</div><div class=\"summaryRow\"><strong>TPP:</strong> $4810.55</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $200000.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $204810.55</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $684078.33</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "fractional cents input": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid blank all": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid blank cost": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid blank paid": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid blank tpp": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid alpha cost": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid negative cost": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid negative paid": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid negative tpp": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid all negative": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "invalid dot only": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "loose comma cost": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "loose dollar cost": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "loose trailing text": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "loose spaced": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "non-finite infinite cost": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "non-finite infinite paid": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "non-finite infinite tpp": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "non-finite negative infinite cost": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "non-finite all infinite": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "non-finite overflow literal": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"4,250\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $4250.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $850.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1331.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $3669.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"4,250\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $4250.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $2569.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"4,250\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $4250.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $5450.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"$4,250.00\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $4250.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $850.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1331.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $3669.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"$4,250.00\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $4250.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $2569.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"$4,250.00\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $4250.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $5450.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"3,000\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $3000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $600.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1081.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $3919.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"3,000\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $3000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1319.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"3,000\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $3000.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $4200.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $800.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"1,000.50\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $1000.50</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $200.10</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $681.10</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4318.90</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"1,000.50\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $1000.50</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"1,000.50\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $1000.50</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $2200.50</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $2799.50</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"$1,234.56\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $1234.56</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $246.91</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $727.91</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4272.09</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"$1,234.56\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $1234.56</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"$1,234.56\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $1234.56</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $2434.56</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $2565.44</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"2500.555\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"2500.555\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"2500.555\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"12abc\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"12abc\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"12abc\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\".\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\".\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\".\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"-\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"-\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"-\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"$\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"$\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"$\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\" 2,500.00 \"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\" 2,500.00 \"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $819.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\" 2,500.00 \"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $2500.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $3700.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1300.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $819.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $2500.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $3700.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1300.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"$2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $2500.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $500.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $981.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4019.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"$2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $2500.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $819.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"$2500\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $2500.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $3700.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $1300.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"-1,000\"": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"-1,000\"": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"-1,000\"": {
+    "error": "Negative values are not allowed.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"1,0,0\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $100.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $20.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $501.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $4499.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money amountPaid=\"1,0,0\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $100.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $481.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1681.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $0.00</div><div class=\"lineItem\">No refund is due.</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money tpp=\"1,0,0\"": {
+    "error": "",
+    "summary": "<div class=\"summaryRow\"><strong>Calculation time:</strong> 2026-05-17 13:45:07</div><div class=\"summaryRow\"><strong>Total Package Cost:</strong> $6000.00</div><div class=\"summaryRow\"><strong>Amount Paid:</strong> $5000.00</div><div class=\"summaryRow\"><strong>TPP:</strong> $100.00</div><div class=\"summaryRow\"><strong>20% of Package Cost:</strong> $1200.00</div><div class=\"summaryRow\"><strong>Non-Refundable (TPP + 20%):</strong> $1300.00</div>",
+    "results": "<div class=\"lineItem\"><strong>Refund Due:</strong> $3700.00</div><div class=\"lineItem\"><strong>Formula used:</strong> Amount Paid - (TPP + 20% of Package Cost)</div>"
+  },
+  "money totalCost=\"20%\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"20%\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"20%\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money totalCost=\"1e3\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money amountPaid=\"1e3\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "money tpp=\"1e3\"": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "refund: digit-overflow total cost": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "refund: digit-overflow amount paid": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  },
+  "refund: digit-overflow tpp": {
+    "error": "Please enter valid non-negative numbers.",
+    "summary": "",
+    "results": ""
+  }
+}
