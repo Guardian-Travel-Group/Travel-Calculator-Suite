@@ -238,6 +238,11 @@ h1, h2, h3 { line-height: 1.25; margin: 0; }
   display: flex;
   gap: 0.35rem;
   overflow-x: auto;
+  /* Item 6: `overflow-x: auto` alone also makes overflow-y `auto`, and the tab
+     strip is 2px taller than its box, so a stray VERTICAL scrollbar appeared
+     next to the tabs. Horizontal scrolling on narrow screens is preserved;
+     only the spurious vertical bar is suppressed. */
+  overflow-y: hidden;
   scrollbar-width: thin;
   padding: 0.85rem 0 0;
   margin: 0;
@@ -611,7 +616,11 @@ select {
   background: var(--bg-inset);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  overflow-x: auto;
+  /* Item 6: this single-line monospace string used to force `overflow-x: auto`,
+     which showed a stray horizontal scrollbar on the refund tabs. Wrapping the
+     text removes the scrollbar without touching the shared .tablist rule. */
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 /* ---------- Package cards (partial refunds) ---------- */
@@ -697,8 +706,30 @@ select {
   color: var(--fg-subtle);
   padding-top: 0.5rem;
   border-top: 1px dashed var(--border);
-  overflow-x: auto;
-  white-space: nowrap;
+  /* Item 6: `white-space: nowrap` with `overflow-x: auto` put a scrollbar on
+     every package result card. The math line wraps instead. */
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* ---------- Grouped summary (sections, bottom of the refund tab) ---------- */
+.summary-group + .summary-group {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+.summary-group__title {
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+.summary-groups:empty::after {
+  content: "Enter values to see the calculation summary.";
+  color: var(--fg-subtle);
+  font-size: 0.89rem;
 }
 
 /* ---------- Instructions ---------- */

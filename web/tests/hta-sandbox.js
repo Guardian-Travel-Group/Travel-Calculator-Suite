@@ -26,7 +26,7 @@ var STATIC_IDS = [
   'packagePrice', 'depositType', 'depositPercent', 'depositAmount', 'totalPayments',
   'firstMatchesDeposit', 'depositPercentWrap', 'depositAmountWrap',
   'refundTotalCost', 'refundAmountPaid', 'refundTpp',
-  'partialPackageCount', 'partialTpp', 'partialNonRefundPercent',
+  'partialPackageCount', 'partialTpp',
   'partialTotalPackagePrice', 'partialAmountPaid',
   'partialPackageInputs'
 ];
@@ -97,19 +97,23 @@ function createSandbox(htaPath, options) {
   vm.createContext(context);
   vm.runInContext(code, context, { filename: path.basename(htaPath) });
 
-  /* Create one dynamic package row the way updatePartialPackageInputs would. */
-  function addPackageRow(index, price, selected) {
+  /* Create one dynamic package row the way updatePartialPackageInputs would.
+     hadTpp defaults to true, matching the generated markup's `checked`. */
+  function addPackageRow(index, price, selected, hadTpp) {
     var priceEl = makeElement('partialPackagePrice' + index);
     priceEl.value = String(price);
     var cancelEl = makeElement('partialPackageCancel' + index);
     cancelEl.checked = !!selected;
+    var tppEl = makeElement('partialPackageHadTpp' + index);
+    tppEl.checked = hadTpp === undefined ? true : !!hadTpp;
     elements['partialPackagePrice' + index] = priceEl;
     elements['partialPackageCancel' + index] = cancelEl;
+    elements['partialPackageHadTpp' + index] = tppEl;
   }
 
   function clearPackageRows() {
     Object.keys(elements).forEach(function (id) {
-      if (/^partialPackage(Price|Cancel)\d+$/.test(id)) delete elements[id];
+      if (/^partialPackage(Price|Cancel|HadTpp)\d+$/.test(id)) delete elements[id];
     });
   }
 
@@ -154,13 +158,12 @@ function createSandbox(htaPath, options) {
     clearPackageRows();
     set('partialPackageCount', raw.packageCount);
     set('partialTpp', raw.tpp);
-    set('partialNonRefundPercent', raw.nonRefundPercent);
     set('partialTotalPackagePrice',
       raw.totalPackagePrice === undefined ? '' : raw.totalPackagePrice);
     set('partialAmountPaid', raw.amountPaid);
     (raw.packages || []).forEach(function (pkg, idx) {
       if (pkg === null || pkg === undefined) return; /* reproduce a missing row */
-      addPackageRow(idx + 1, pkg.price, pkg.selected);
+      addPackageRow(idx + 1, pkg.price, pkg.selected, pkg.hadTpp);
     });
     context.calculatePartialRefund();
     return {

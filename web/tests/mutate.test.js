@@ -160,11 +160,21 @@ var FAULTS = [
     note: "reintroduces the '3,000' -> $0.00 refund"
   },
   {
+    /* RETARGETED: this fault used to mutate the Partial tab's
+       `parsePercent(raw.nonRefundPercent)`. That line no longer exists - the
+       editable non-refundable percentage was removed and the 20% rate is now
+       fixed policy - so the old search string matched 0 times and the fault
+       could never run. The RULE it protects (a percentage field must use
+       parsePercent, never parseFloat, so '150abc' cannot silently parse to
+       150) still applies to the one percentage input left in the product, the
+       deposit percentage, so the fault now points there. The fixed 20% rate
+       has its own faults: nonrefund-rate-reads-input and
+       nonrefund-rate-wrong-value. */
     id: 'percent-parsefloat-regression',
     label: 'revert percentage parsing to `parseFloat`',
     file: 'web/assets/js/calc.js',
-    find: '    var nonRefundPercent = parsePercent(raw.nonRefundPercent);',
-    replace: '    var nonRefundPercent = parseFloat(raw.nonRefundPercent);',
+    find: '    var depositPercent = parsePercent(raw.depositPercent);',
+    replace: '    var depositPercent = parseFloat(raw.depositPercent);',
     note: "reintroduces '150abc' -> 150 silent parse"
   },
   {
@@ -241,6 +251,62 @@ var FAULTS = [
     find: '      return failAfterClamp("Package prices add up to " + formatMoney(totalPackagePrice) +',
     replace: '      return failEarly("Package prices add up to " + formatMoney(totalPackagePrice) +',
     note: 'the package-count clamp must still reach the field on this error path'
+  },
+  {
+    id: 'tpp-sum-ignores-eligibility',
+    label: 'sum TPP over every package, ignoring the per-package hadTpp toggle',
+    file: 'web/assets/js/calc.js',
+    find: '    totalTpp = roundMoney(tppEach * tppPackageCount);',
+    replace: '    totalTpp = roundMoney(tppEach * prices.length);',
+    note: 'TPP is purchased per package; charging it on every row inflates the trip value'
+  },
+  {
+    id: 'tpp-sum-uses-typed-count',
+    label: 'restore `tppEach * count`, the phantom-TPP multiplication from af33718',
+    file: 'web/assets/js/calc.js',
+    find: '    totalTpp = roundMoney(tppEach * tppPackageCount);',
+    replace: '    totalTpp = roundMoney(tppEach * count);',
+    note: 'the original $962 under-refund: a count above the rendered rows billed TPP for rows that never existed'
+  },
+  {
+    id: 'drop-hadtpp-eligibility-gate',
+    label: 'drop the hadTpp eligibility gate so refunds leak onto non-TPP packages',
+    file: 'web/assets/js/calc.js',
+    find: '      if (!hadTpp[i]) {\n        refund = 0;\n      }',
+    replace: '      if (false) {\n        refund = 0;\n      }',
+    note: 'a package without TPP is not refundable at all, whatever the include checkbox says'
+  },
+  {
+    id: 'hadtpp-defaults-off',
+    label: 'default a missing hadTpp to false instead of true',
+    file: 'web/assets/js/calc.js',
+    find: '      hadTpp.push(entry.hadTpp === undefined ? true : !!entry.hadTpp);',
+    replace: '      hadTpp.push(entry.hadTpp === undefined ? false : !!entry.hadTpp);',
+    note: 'hadTpp defaults ON so existing callers and current behaviour are unchanged'
+  },
+  {
+    id: 'nonrefund-rate-reads-input',
+    label: 'read the non-refundable rate from input again instead of fixed policy',
+    file: 'web/assets/js/calc.js',
+    find: '    var nonRefundPercent = REFUND_NONREFUNDABLE_RATE * 100;',
+    replace: '    var nonRefundPercent = raw.nonRefundPercent === undefined ? REFUND_NONREFUNDABLE_RATE * 100 : parsePercent(raw.nonRefundPercent);',
+    note: 'the 20% rate is fixed policy and must not be overridable by a caller'
+  },
+  {
+    id: 'nonrefund-rate-wrong-value',
+    label: 'change the fixed non-refundable rate from 20% to 25%',
+    file: 'web/assets/js/calc.js',
+    find: '  var REFUND_NONREFUNDABLE_RATE = 0.20;',
+    replace: '  var REFUND_NONREFUNDABLE_RATE = 0.25;',
+    note: 'the policy rate is 20% on both the single-package and per-package paths'
+  },
+  {
+    id: 'single-package-no-big-total',
+    label: 'suppress the big total for a single selected package',
+    file: 'web/assets/js/calc.js',
+    find: '    var showTotal = selectedCount >= 1;',
+    replace: '    var showTotal = selectedCount > 1;',
+    note: 'one package must still show the big Total Refund Due'
   },
   {
     id: 'drop-count-rows-check',

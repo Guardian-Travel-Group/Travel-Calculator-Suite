@@ -450,8 +450,12 @@
   var PARTIAL_MAX_PACKAGES = MAX_PACKAGES;
 
   /* [HTA 625-751] calculatePartialRefund().
-     raw = { packageCount, tpp, nonRefundPercent, amountPaid,
-             packages: [{ price: "<string>", selected: <bool> }, ...] }
+     raw = { packageCount, tpp, amountPaid, totalPackagePrice,
+             packages: [{ price: "<string>", selected: <bool>, hadTpp: <bool> }, ...] }
+
+     `amountPaid` is everything the customer paid, INCLUDING TPP. Mistaking it
+     for the package-only total silently produces a plausible wrong refund,
+     which is why the field carries an explicit hint in both builds.
 
      Allocation policy (comment preserved from [HTA 687-690]):
        The receipt does not split Amount Paid by package. TPP is treated as
@@ -460,20 +464,35 @@
        formula so two packages with the same price always receive the same
        estimated paid amount/refund.
 
+     TPP IS PER PACKAGE. TPP is purchased per package, so `totalTpp` counts
+     only the packages whose `hadTpp` is true (absent means true, so existing
+     callers behave exactly as before). A package without TPP is NOT
+     refundable at all: it stays on the receipt and in the summary for
+     tracking and the math record, but its refund is 0.00. That eligibility
+     DOMINATES the include-in-refund checkbox - the two toggles are
+     independent, and an operator who ticks include on a non-TPP package is
+     still paid nothing.
+
+     The non-refundable rate is fixed policy at REFUND_NONREFUNDABLE_RATE
+     (20%), shared with computeRefund. It is reported as output, never read
+     as input; a `nonRefundPercent` supplied by a caller is ignored.
+
      CLAMP REPORTING CONTRACT — the HTA clamps and writes the field very early,
-     before the negative / percentage / price / overpay checks, so every one of
+     before the negative / price / overpay checks, so every one of
      those errors still leaves the corrected count on screen.
      `clampedPackageCount` is carried on all of those returns. Only the two
      isNaN/non-finite checks run before the clamp and report null. */
   function computePartialRefund(raw) {
     var count = parseInt(raw.packageCount, 10);
     var tppEach = parseMoney(raw.tpp);
-    var nonRefundPercent = parsePercent(raw.nonRefundPercent);
+    var nonRefundPercent = REFUND_NONREFUNDABLE_RATE * 100;
     var amountPaid = parseMoney(raw.amountPaid);
     var typedTotalPackagePrice = parseMoney(raw.totalPackagePrice);
     var entries = raw.packages || [];
     var prices = [];
     var selected = [];
+    var hadTpp = [];
+    var tppPackageCount = 0;
     var allocatedPaid = [];
     var totalPackagePrice = 0;
     var totalTpp = 0;
@@ -492,13 +511,13 @@
     }
 
     /* [HTA 734-738] validation order is load-bearing */
-    if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(nonRefundPercent) || isNaN(amountPaid) || isNaN(typedTotalPackagePrice)) {
-      return failEarly("Please complete the package count, TPP, non-refundable percentage, total package price, amount paid, and all package prices.");
+    if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(amountPaid) || isNaN(typedTotalPackagePrice)) {
+      return failEarly("Please complete the package count, TPP, total package price, amount paid, and all package prices.");
     }
     /* [HTA 739-745] isNaN misses Infinity; a non-finite count would also drive
        the allocation loop below without end. */
-    if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(nonRefundPercent) || !isFiniteNumber(amountPaid) || !isFiniteNumber(typedTotalPackagePrice)) {
-      return failEarly("Please complete the package count, TPP, non-refundable percentage, total package price, amount paid, and all package prices.");
+    if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(amountPaid) || !isFiniteNumber(typedTotalPackagePrice)) {
+      return failEarly("Please complete the package count, TPP, total package price, amount paid, and all package prices.");
     }
     /* [HTA 746-753] The allocation loop below runs `count` times regardless of
        how many price rows exist, so the 50-package ceiling must be enforced
@@ -509,11 +528,8 @@
       count = MAX_PACKAGES;
       clampedPackageCount = MAX_PACKAGES;
     }
-    if (tppEach < 0 || nonRefundPercent < 0 || amountPaid < 0 || typedTotalPackagePrice < 0) {
+    if (tppEach < 0 || amountPaid < 0 || typedTotalPackagePrice < 0) {
       return failAfterClamp("Negative values are not allowed.");
-    }
-    if (nonRefundPercent > 100) {
-      return failAfterClamp("Non-refundable percentage cannot be greater than 100%.");
     }
 
     /* [HTA 662-675]
@@ -532,12 +548,22 @@
       }
       prices.push(roundMoney(price));
       selected.push(!!entry.selected);
+      /* hadTpp ABSENT means true, so existing callers are unchanged. */
+      hadTpp.push(entry.hadTpp === undefined ? true : !!entry.hadTpp);
       totalPackagePrice += price;
     }
 
-    /* [HTA 780-782] */
+    /* [HTA 780-782] TPP is charged per package that actually carried it.
+       This replaces `tppEach * count`. The phantom-TPP guard below still
+       rejects count > rows, and this sum is now driven by the rows that
+       exist rather than the typed count, so a count above the rendered rows
+       can no longer bill TPP for rows that were never shown. */
     totalPackagePrice = roundMoney(totalPackagePrice);
-    totalTpp = roundMoney(tppEach * count);
+    tppPackageCount = 0;
+    for (i = 0; i < hadTpp.length; i++) {
+      if (hadTpp[i]) tppPackageCount++;
+    }
+    totalTpp = roundMoney(tppEach * tppPackageCount);
     tripValue = roundMoney(totalPackagePrice + totalTpp);
 
     /* [HTA 784-799] The individual package price rows must add up to the typed
@@ -592,35 +618,49 @@
         if (totalPackagePrice > 0) {
           packageShare = centsToMoney(packagePoolCents) * (prices[i] / totalPackagePrice);
         }
-        allocatedPaid.push(roundMoney(tppEach + packageShare));
+        /* TPP is only allocated back to a package that actually paid it. */
+        allocatedPaid.push(roundMoney((hadTpp[i] ? tppEach : 0) + packageShare));
       }
     }
 
-    /* [HTA 710-719] */
-    summary.push({ label: "Number of Packages", value: String(count) });
-    summary.push({ label: "Total Package Price", value: formatMoney(totalPackagePrice) });
-    summary.push({ label: "TPP Per Package", value: formatMoney(tppEach) });
-    summary.push({ label: "Total TPP", value: formatMoney(totalTpp) });
-    summary.push({ label: "Amount Paid", value: formatMoney(amountPaid) });
-    summary.push({ label: "Non-Refundable Percentage", value: nonRefundPercent + "% per package" });
-    summary.push({ label: "Payment Allocation", value: "TPP first, then remaining paid amount proportionally by package price" });
+    /* [HTA 710-719]
+       Each line carries a presentational `group` so the web build can render
+       labelled sections. The HTA keeps one flat list, so the groups are extra
+       metadata and the label/value text is unchanged - parity is unaffected. */
+    summary.push({ group: "Inputs", label: "Number of Packages", value: String(count) });
+    summary.push({ group: "Inputs", label: "Total Package Price", value: formatMoney(totalPackagePrice) });
+    summary.push({ group: "Inputs", label: "TPP Per Package", value: formatMoney(tppEach) });
+    summary.push({ group: "Inputs", label: "Packages With TPP", value: tppPackageCount + " of " + prices.length });
+    summary.push({ group: "Non-Refundable", label: "Total TPP", value: formatMoney(totalTpp) });
+    summary.push({ group: "Inputs", label: "Amount Paid", value: formatMoney(amountPaid) });
+    summary.push({ group: "Non-Refundable", label: "Non-Refundable Percentage", value: nonRefundPercent + "% per package" });
+    summary.push({ group: "Result", label: "Payment Allocation", value: "TPP first, then remaining paid amount proportionally by package price" });
     var showAllocatedRow = (amountPaidCents >= totalTppCents);
     if (showAllocatedRow) {
-      summary.push({ label: "Paid Amount Allocated to Package Prices", value: formatMoney(centsToMoney(packagePoolCents)) });
+      summary.push({ group: "Result", label: "Paid Amount Allocated to Package Prices", value: formatMoney(centsToMoney(packagePoolCents)) });
     }
 
     /* [HTA 721-746] per-package independent calculation */
     var packages = [];
     for (i = 0; i < prices.length; i++) {
       var percentNonRefund = roundMoney(prices[i] * (nonRefundPercent / 100));
-      var nonRefundable = roundMoney(tppEach + percentNonRefund);
+      var packageTpp = hadTpp[i] ? tppEach : 0;
+      var nonRefundable = roundMoney(packageTpp + percentNonRefund);
       var refund = roundMoney(Math.max(allocatedPaid[i] - nonRefundable, 0));
+
+      /* TPP ELIGIBILITY DOMINATES. A package that never carried TPP is not
+         refundable at all, whatever the include-in-refund checkbox says. It
+         still appears here, priced, for the receipt and the math record. */
+      if (!hadTpp[i]) {
+        refund = 0;
+      }
 
       packages.push({
         number: i + 1,
         price: prices[i],
         allocatedPaid: allocatedPaid[i],
-        tpp: tppEach,
+        tpp: packageTpp,
+        hadTpp: hadTpp[i],
         percentNonRefund: percentNonRefund,
         nonRefundable: nonRefundable,
         refund: refund,
@@ -633,6 +673,10 @@
       }
     }
 
+    /* Item 5: the big Total Refund Due shows for ONE selected package too, so
+       a single-package refund is read the same way as a multi-package one. */
+    var showTotal = selectedCount >= 1;
+
     return {
       ok: true,
       count: count,
@@ -642,22 +686,24 @@
       amountPaid: amountPaid,
       totalPackagePrice: totalPackagePrice,
       totalTpp: totalTpp,
+      tppPackageCount: tppPackageCount,
       tripValue: tripValue,
       packagePool: centsToMoney(packagePoolCents),
       showAllocatedRow: showAllocatedRow,
       packages: packages,
       selectedCount: selectedCount,
+      showTotal: showTotal,
       totalSelectedRefund: totalSelectedRefund,
       emptySelectionMessage: "Check the package you want to refund to see its result.",
       summary: summary
     };
   }
 
-  /* [HTA 871-880] resetPartialRefund() defaults */
+  /* [HTA 871-880] resetPartialRefund() defaults.
+     nonRefundPercent is gone: the 20% rate is fixed policy, not an input. */
   var PARTIAL_DEFAULTS = {
     packageCount: "5",
     tpp: "481",
-    nonRefundPercent: "20",
     totalPackagePrice: "",
     amountPaid: ""
   };

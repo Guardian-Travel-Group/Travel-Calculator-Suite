@@ -74,18 +74,23 @@ function renderPartialRefund(raw) {
     results += '<div class="lineItem">';
     results += '<strong>Package ' + pkg.number + '</strong><br />';
     results += 'Package Price: ' + formatMoney(pkg.price) + '<br />';
-    results += 'Estimated Paid Toward Package: ' + formatMoney(pkg.allocatedPaid) + '<br />';
-    results += 'TPP Non-Refundable: ' + formatMoney(pkg.tpp) + '<br />';
-    results += res.nonRefundPercent + '% Non-Refundable: ' + formatMoney(pkg.percentNonRefund) + '<br />';
-    results += 'Total Non-Refundable: ' + formatMoney(pkg.nonRefundable) + '<br />';
-    results += '<strong>Refund Due: ' + formatMoney(pkg.refund) + '</strong><br />';
-    results += '<span class="adjustedNote">Math: ' + formatMoney(pkg.allocatedPaid) + ' - (' + formatMoney(pkg.tpp) + ' + ' + formatMoney(pkg.percentNonRefund) + ') = ' + formatMoney(pkg.refund) + '</span>';
+    if (!pkg.hadTpp) {
+      results += 'No TPP purchased - this package is not refundable<br />';
+      results += '<strong>Refund Due: ' + formatMoney(pkg.refund) + '</strong>';
+    } else {
+      results += 'Estimated Paid Toward Package: ' + formatMoney(pkg.allocatedPaid) + '<br />';
+      results += 'TPP Non-Refundable: ' + formatMoney(pkg.tpp) + '<br />';
+      results += res.nonRefundPercent + '% Non-Refundable: ' + formatMoney(pkg.percentNonRefund) + '<br />';
+      results += 'Total Non-Refundable: ' + formatMoney(pkg.nonRefundable) + '<br />';
+      results += '<strong>Refund Due: ' + formatMoney(pkg.refund) + '</strong><br />';
+      results += '<span class="adjustedNote">Math: ' + formatMoney(pkg.allocatedPaid) + ' - (' + formatMoney(pkg.tpp) + ' + ' + formatMoney(pkg.percentNonRefund) + ') = ' + formatMoney(pkg.refund) + '</span>';
+    }
     results += '</div>';
   });
 
   if (res.selectedCount === 0) {
     results = '<div class="lineItem">' + res.emptySelectionMessage + '</div>';
-  } else if (res.selectedCount > 1) {
+  } else if (res.showTotal) {
     results += '<div class="lineItem"><strong>Total Refund Due: ' + formatMoney(res.totalSelectedRefund) + '</strong></div>';
   }
 

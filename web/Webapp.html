@@ -35,8 +35,7 @@
 <nav class="tabs-bar" aria-label="Calculators">
   <div class="tablist" role="tablist">
     <button type="button" class="tab" role="tab" id="tab-payments" aria-controls="panel-payments" aria-selected="true">Payment Calculator</button>
-    <button type="button" class="tab" role="tab" id="tab-refund" aria-controls="panel-refund" aria-selected="false" tabindex="-1">Refund Calculator</button>
-    <button type="button" class="tab" role="tab" id="tab-partial" aria-controls="panel-partial" aria-selected="false" tabindex="-1">Partial Package Refunds</button>
+    <button type="button" class="tab" role="tab" id="tab-partial" aria-controls="panel-partial" aria-selected="false" tabindex="-1">Complete Refund Calculator</button>
   </div>
 </nav>
 
@@ -124,113 +123,11 @@
     </div>
   </section>
 
-  <!-- ============ REFUND CALCULATOR ============ -->
-  <section class="tabpanel" role="tabpanel" id="panel-refund" aria-labelledby="tab-refund" tabindex="0" hidden>
-    <div class="pane-head">
-      <h2>Refund Calculator</h2>
-      <p>Single-package refund. Non-refundable is TPP plus 20% of the total package cost.</p>
-    </div>
-
-    <div class="grid">
-      <div class="stack">
-        <div class="card">
-          <div class="card__head"><h3>Receipt details</h3></div>
-          <div class="card__body">
-            <div class="field">
-              <label for="refundTotalCost">Total Package Cost</label>
-              <div class="input-money">
-                <input id="refundTotalCost" type="text" inputmode="decimal" autocomplete="off" value="" />
-              </div>
-              <span class="field__hint">Occupancy packages only. Do not include TPP.</span>
-            </div>
-
-            <div class="field">
-              <label for="refundAmountPaid">Amount Participant Paid</label>
-              <div class="input-money">
-                <input id="refundAmountPaid" type="text" inputmode="decimal" autocomplete="off" value="" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="refundTpp">TPP Amount</label>
-              <div class="input-money">
-                <input id="refundTpp" type="text" inputmode="decimal" autocomplete="off" value="" />
-              </div>
-            </div>
-
-            <div class="actions">
-              <button type="button" class="btn btn--primary" id="btnCalcRefund">Calculate</button>
-              <button type="button" class="btn" id="btnResetRefund">Clear</button>
-            </div>
-
-            <div class="error" id="errorBox2" role="alert" aria-live="assertive"></div>
-            <p class="note">Non-refundable is calculated as TPP + 20% of Total Package Cost.</p>
-          </div>
-        </div>
-
-        <div class="card">
-          <details class="disclosure" open>
-            <summary>Instructions</summary>
-            <div class="card__body instructions">
-              <ol>
-                <li>
-                  <h4>Total Package Cost</h4>
-                  <ul>
-                    <li>Enter the cost of occupancy packages only</li>
-                    <li>Do NOT include TPP in this total</li>
-                    <li>If there are multiple packages, add them together first</li>
-                  </ul>
-                </li>
-                <li>
-                  <h4>Amount Paid</h4>
-                  <ul>
-                    <li>Go to the Transaction Summary</li>
-                    <li>Locate the line labeled &quot;Amount Paid&quot;</li>
-                    <li>Enter that amount</li>
-                  </ul>
-                </li>
-                <li>
-                  <h4>TPP Cost</h4>
-                  <ul>
-                    <li>Enter the total cost of the Trip Protection Plan</li>
-                    <li>If there are multiple TPPs, add them together before entering</li>
-                  </ul>
-                </li>
-                <li>
-                  <h4>Calculate</h4>
-                  <ul>
-                    <li>Click the &quot;Calculate&quot; button</li>
-                    <li>The refund amount will appear in the Refund Result panel</li>
-                  </ul>
-                </li>
-              </ol>
-            </div>
-          </details>
-        </div>
-      </div>
-
-      <div class="stack">
-        <div class="card card--accent">
-          <div class="card__head"><h3>Summary</h3></div>
-          <div class="card__body">
-            <dl class="summary-list" id="summaryBox2" aria-live="polite"></dl>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card__head"><h3>Refund Result</h3></div>
-          <div class="card__body">
-            <div class="results" id="resultsBox2" aria-live="polite"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ PARTIAL PACKAGE REFUNDS ============ -->
+  <!-- ============ COMPLETE REFUND CALCULATOR ============ -->
   <section class="tabpanel" role="tabpanel" id="panel-partial" aria-labelledby="tab-partial" tabindex="0" hidden>
     <div class="pane-head">
-      <h2>Partial Package Refunds</h2>
-      <p>Multi-package receipt. TPP is treated as paid first, then the remaining payment is split across packages in proportion to their price.</p>
+      <h2>Complete Refund Calculator</h2>
+      <p>Enter the number of packages first. One package behaves like a single-package refund; more than one splits the payment across packages. TPP is treated as paid first, then the remaining payment is split in proportion to each package price.</p>
     </div>
 
     <div class="grid">
@@ -251,16 +148,12 @@
               </div>
             </div>
 
-            <div class="field">
-              <label for="partialNonRefundPercent">Non-Refundable Percentage Per Package</label>
-              <input id="partialNonRefundPercent" type="text" inputmode="decimal" autocomplete="off" value="20" />
-            </div>
-
-            <div class="field">
+            <div class="field" id="partialTotalPackagePriceField">
               <label for="partialTotalPackagePrice">Total Package Price</label>
               <div class="input-money">
                 <input id="partialTotalPackagePrice" type="text" inputmode="decimal" autocomplete="off" value="" />
               </div>
+              <span class="field__hint">Does not include TPP.</span>
             </div>
 
             <div class="field">
@@ -268,6 +161,7 @@
               <div class="input-money">
                 <input id="partialAmountPaid" type="text" inputmode="decimal" autocomplete="off" value="" />
               </div>
+              <span class="field__hint">Total received, including TPP.</span>
             </div>
 
             <div class="actions">
@@ -300,19 +194,23 @@
                   </ul>
                 </li>
                 <li>
-                  <h4>TPP and Non-Refundable Percentage</h4>
+                  <h4>TPP</h4>
                   <ul>
                     <li>Enter the TPP amount for one package</li>
-                    <li>Enter the non-refundable percentage</li>
-                    <li>The percentage is applied separately to each package price</li>
+                    <li>Tick &#8220;Had TPP&#8221; on every package that was sold with TPP</li>
+                    <li>A package <strong>without</strong> TPP is not refundable at all: it still appears on the receipt for the record, but its refund is $0.00</li>
+                    <li>That applies even if you tick &#8220;Include in refund&#8221;</li>
+                    <li>The non-refundable share is fixed at 20% of each package price</li>
                   </ul>
                 </li>
                 <li>
                   <h4>Total Package Price and Amount Paid</h4>
                   <ul>
-                    <li>Total Package Price is what the trip costs in total, from the receipt</li>
-                    <li>Amount Paid is what the participant has actually handed over so far</li>
-                    <li>Amount Paid is often less than the Total Package Price; that is normal</li>
+                    <li>Total Package Price is what the packages cost, <strong>not</strong> including TPP</li>
+                    <li>Amount Paid is the total received, <strong>including</strong> TPP</li>
+                    <li>Reading Amount Paid as the package-only figure is the most common mistake here, and it produces a refund that looks right but is not</li>
+                    <li>Amount Paid is often less than the full trip value; that is normal</li>
+                    <li>With one package the Total Package Price box is hidden, because it can only equal that package&#39;s price</li>
                     <li>The individual package prices below must add up to the Total Package Price</li>
                     <li>If they do not match, the calculator shows both figures and stops, so check for a mistyped price or a package row left blank</li>
                   </ul>
@@ -342,16 +240,16 @@
       </div>
 
       <div class="stack">
+        <div class="card">
+          <div class="card__head"><h3>Refund Results</h3></div>
+          <div class="card__body">
+            <div class="results" id="resultsBox3" aria-live="polite"></div>
+          </div>
+        </div>
         <div class="card card--accent">
           <div class="card__head"><h3>Summary</h3></div>
           <div class="card__body">
-            <dl class="summary-list" id="summaryBox3" aria-live="polite"></dl>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card__head"><h3>Partial Refund Results</h3></div>
-          <div class="card__body">
-            <div class="results" id="resultsBox3" aria-live="polite"></div>
+            <div class="summary-groups" id="summaryBox3" aria-live="polite"></div>
           </div>
         </div>
       </div>

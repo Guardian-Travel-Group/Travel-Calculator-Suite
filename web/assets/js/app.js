@@ -35,6 +35,28 @@
     });
   }
 
+  /* Same rows, grouped into labelled sections in the order the groups first
+     appear. Purely presentational: the label/value text is untouched, and a
+     row with no group falls into a trailing ungrouped list. */
+  function renderGroupedSummary(target, rows) {
+    clear(target);
+    var order = [];
+    var buckets = {};
+    rows.forEach(function (row) {
+      var key = row.group || '';
+      if (!buckets[key]) { buckets[key] = []; order.push(key); }
+      buckets[key].push(row);
+    });
+    order.forEach(function (key) {
+      var section = el('div', 'summary-group');
+      if (key) section.appendChild(el('h4', 'summary-group__title', key));
+      var list = el('dl', 'summary-list');
+      renderSummary(list, buckets[key]);
+      section.appendChild(list);
+      target.appendChild(section);
+    });
+  }
+
   function lineItem(label, value, opts) {
     opts = opts || {};
     var row = el('div', 'line-item' + (opts.variant ? ' line-item--' + opts.variant : ''));
@@ -58,7 +80,6 @@
    * ---------------------------------------------------------------- */
   var tabs = [
     { tab: 'tab-payments', panel: 'panel-payments' },
-    { tab: 'tab-refund', panel: 'panel-refund' },
     { tab: 'tab-partial', panel: 'panel-partial' }
   ];
 
@@ -219,61 +240,6 @@
   }
 
   /* ------------------------------------------------------------------
-   * 2) Refund Calculator
-   * ---------------------------------------------------------------- */
-  function calculateRefund() {
-    var summaryBox = byId('summaryBox2');
-    var resultsBox = byId('resultsBox2');
-    var errorBox = byId('errorBox2');
-
-    clear(summaryBox);
-    clear(resultsBox);
-    setError(errorBox, '');
-
-    var res = C.computeRefund({
-      totalCost: byId('refundTotalCost').value,
-      amountPaid: byId('refundAmountPaid').value,
-      tpp: byId('refundTpp').value
-    });
-
-    if (!res.ok) {
-      setError(errorBox, res.error);
-      return;
-    }
-
-    renderSummary(summaryBox, res.summary);
-
-    var headline = el('div', 'headline' + (res.noRefundDue ? ' headline--zero' : ''));
-    headline.appendChild(el('div', 'headline__label', 'Refund Due'));
-    headline.appendChild(el('div', 'headline__value', fm(res.refund)));
-    if (res.noRefundDue) {
-      headline.appendChild(el('div', 'headline__note', 'No refund is due.'));
-    }
-    resultsBox.appendChild(headline);
-
-    var formula = el('div', 'formula');
-    formula.appendChild(document.createTextNode('Formula used: ' + res.formula));
-    resultsBox.appendChild(formula);
-  }
-
-  function resetRefund() {
-    byId('refundTotalCost').value = '';
-    byId('refundAmountPaid').value = '';
-    byId('refundTpp').value = '';
-    clear(byId('summaryBox2'));
-    clear(byId('resultsBox2'));
-    setError(byId('errorBox2'), '');
-  }
-
-  function initRefund() {
-    ['refundTotalCost', 'refundAmountPaid', 'refundTpp'].forEach(function (id) {
-      byId(id).addEventListener('input', calculateRefund);
-    });
-    byId('btnCalcRefund').addEventListener('click', calculateRefund);
-    byId('btnResetRefund').addEventListener('click', resetRefund);
-  }
-
-  /* ------------------------------------------------------------------
    * 3) Partial Package Refunds
    * ---------------------------------------------------------------- */
   function readPackageEntries() {
@@ -283,10 +249,16 @@
     for (var i = 1; i <= count; i++) {
       var priceEl = byId('partialPackagePrice' + i);
       var checkEl = byId('partialPackageCancel' + i);
+      var tppEl = byId('partialPackageHadTpp' + i);
       /* A missing row is pushed as undefined so calc.js reproduces the HTA's
          `if (!priceInput) continue;` skip rather than inventing a price. */
       if (!priceEl) { entries.push(undefined); continue; }
-      entries.push({ price: priceEl.value, selected: !!(checkEl && checkEl.checked) });
+      entries.push({
+        price: priceEl.value,
+        selected: !!(checkEl && checkEl.checked),
+        /* A missing toggle means TPP, matching the generated markup. */
+        hadTpp: tppEl ? !!tppEl.checked : true
+      });
     }
     return entries;
   }
@@ -295,7 +267,6 @@
     return {
       packageCount: byId('partialPackageCount').value,
       tpp: byId('partialTpp').value,
-      nonRefundPercent: byId('partialNonRefundPercent').value,
       totalPackagePrice: byId('partialTotalPackagePrice').value,
       amountPaid: byId('partialAmountPaid').value,
       packages: readPackageEntries()
@@ -346,7 +317,7 @@
       return;
     }
 
-    renderSummary(summaryBox, res.summary);
+    renderGroupedSummary(summaryBox, res.summary);
 
     var shown = 0;
     res.packages.forEach(function (pkg) {
@@ -361,13 +332,17 @@
       card.appendChild(head);
 
       var rows = el('dl', 'pkg-result__rows');
-      [
-        ['Package Price', fm(pkg.price)],
-        ['Estimated Paid Toward Package', fm(pkg.allocatedPaid)],
-        ['TPP Non-Refundable', fm(pkg.tpp)],
-        [res.nonRefundPercent + '% Non-Refundable', fm(pkg.percentNonRefund)],
-        ['Total Non-Refundable', fm(pkg.nonRefundable)]
-      ].forEach(function (pair) {
+      /* A package without TPP is not refundable, so the TPP/percentage
+         breakdown would be misleading: show the price and the reason. */
+      var pairs = pkg.hadTpp === false
+        ? [['Package Price', fm(pkg.price)],
+           ['TPP', 'Not purchased - package not refundable']]
+        : [['Package Price', fm(pkg.price)],
+           ['Estimated Paid Toward Package', fm(pkg.allocatedPaid)],
+           ['TPP Non-Refundable', fm(pkg.tpp)],
+           [res.nonRefundPercent + '% Non-Refundable', fm(pkg.percentNonRefund)],
+           ['Total Non-Refundable', fm(pkg.nonRefundable)]];
+      pairs.forEach(function (pair) {
         var row = el('div', 'pkg-result__row');
         row.appendChild(el('dt', null, pair[0]));
         row.appendChild(el('dd', null, pair[1]));
@@ -375,15 +350,17 @@
       });
       card.appendChild(rows);
 
-      card.appendChild(el('div', 'pkg-result__math',
-        'Math: ' + fm(pkg.allocatedPaid) + ' - (' + fm(pkg.tpp) + ' + ' + fm(pkg.percentNonRefund) + ') = ' + fm(pkg.refund)));
+      if (pkg.hadTpp !== false) {
+        card.appendChild(el('div', 'pkg-result__math',
+          'Math: ' + fm(pkg.allocatedPaid) + ' - (' + fm(pkg.tpp) + ' + ' + fm(pkg.percentNonRefund) + ') = ' + fm(pkg.refund)));
+      }
 
       resultsBox.appendChild(card);
     });
 
     if (res.selectedCount === 0) {
       resultsBox.appendChild(el('div', 'line-item line-item--plain', res.emptySelectionMessage));
-    } else if (res.selectedCount > 1) {
+    } else if (res.showTotal) {
       resultsBox.appendChild(lineItem('Total Refund Due', fm(res.totalSelectedRefund), { variant: 'total' }));
     }
   }
@@ -398,7 +375,12 @@
     var existing = wrap.querySelectorAll('input[type="text"]');
     for (var p = 0; p < existing.length; p++) {
       var chk = byId('partialPackageCancel' + (p + 1));
-      previous.push({ price: existing[p].value, selected: !!(chk && chk.checked) });
+      var tppChk = byId('partialPackageHadTpp' + (p + 1));
+      previous.push({
+        price: existing[p].value,
+        selected: !!(chk && chk.checked),
+        hadTpp: tppChk ? !!tppChk.checked : true
+      });
     }
 
     if (isNaN(count) || count < 1 || !C.isFiniteNumber(count)) {
@@ -418,7 +400,7 @@
     clear(wrap);
 
     for (var i = 1; i <= count; i++) {
-      var prior = previous[i - 1] || { price: '', selected: false };
+      var prior = previous[i - 1] || { price: '', selected: false, hadTpp: true };
 
       var card = el('div', 'pkg' + (prior.selected ? ' pkg--selected' : ''));
       card.id = 'partialPackageCard' + i;
@@ -435,6 +417,20 @@
       check.appendChild(checkInput);
       check.appendChild(document.createTextNode('Include in refund'));
       head.appendChild(check);
+
+      /* Second, INDEPENDENT toggle: did this package carry TPP? A package
+         without TPP is not refundable at all, and that eligibility wins over
+         the include-in-refund checkbox above. Both stay operable because the
+         checkboxes also drive what appears in the receipting. */
+      var tppCheck = el('label', 'check');
+      var tppInput = document.createElement('input');
+      tppInput.type = 'checkbox';
+      tppInput.id = 'partialPackageHadTpp' + i;
+      tppInput.checked = prior.hadTpp === undefined ? true : !!prior.hadTpp;
+      tppInput.addEventListener('change', calculatePartialRefund);
+      tppCheck.appendChild(tppInput);
+      tppCheck.appendChild(document.createTextNode('Had TPP'));
+      head.appendChild(tppCheck);
       card.appendChild(head);
 
       var field = el('div', 'field');
@@ -449,6 +445,9 @@
       priceInput.autocomplete = 'off';
       priceInput.id = 'partialPackagePrice' + i;
       priceInput.value = prior.price;
+      /* In single-package mode the hidden Total Package Price is derived from
+         this row, so it must track every keystroke. */
+      priceInput.addEventListener('input', syncSinglePackageMode);
       priceInput.addEventListener('input', calculatePartialRefund);
       moneyWrap.appendChild(priceInput);
       field.appendChild(moneyWrap);
@@ -457,15 +456,30 @@
       wrap.appendChild(card);
     }
 
+    syncSinglePackageMode();
     clear(byId('summaryBox3'));
     clear(byId('resultsBox3'));
+  }
+
+  /* With ONE package, Total Package Price is redundant: it can only equal that
+     package's price, so showing it asks the operator to match a figure against
+     itself. Hide the field and derive it from the single row. */
+  function syncSinglePackageMode() {
+    var field = byId('partialTotalPackagePriceField');
+    if (!field) return;
+    var count = parseInt(byId('partialPackageCount').value, 10);
+    var single = count === 1;
+    field.style.display = single ? 'none' : '';
+    if (single) {
+      var priceEl = byId('partialPackagePrice1');
+      byId('partialTotalPackagePrice').value = priceEl ? priceEl.value : '';
+    }
   }
 
   function resetPartialRefund() {
     var d = C.PARTIAL_DEFAULTS;
     byId('partialPackageCount').value = d.packageCount;
     byId('partialTpp').value = d.tpp;
-    byId('partialNonRefundPercent').value = d.nonRefundPercent;
     byId('partialTotalPackagePrice').value = d.totalPackagePrice;
     byId('partialAmountPaid').value = d.amountPaid;
     setError(byId('errorBox3'), '');
@@ -478,7 +492,7 @@
 
   function initPartial() {
     byId('partialPackageCount').addEventListener('input', updatePartialPackageInputs);
-    ['partialTpp', 'partialNonRefundPercent', 'partialTotalPackagePrice', 'partialAmountPaid'].forEach(function (id) {
+    ['partialTpp', 'partialTotalPackagePrice', 'partialAmountPaid'].forEach(function (id) {
       byId(id).addEventListener('input', calculatePartialRefund);
     });
     byId('btnCalcPartial').addEventListener('click', calculatePartialRefund);
@@ -492,7 +506,6 @@
     initTheme();
     initTabs();
     initPayments();
-    initRefund();
     initPartial();
 
     updateDepositInputs();      /* also runs the first payment calculation */
@@ -508,11 +521,9 @@
   /* Exposed for the browser smoke test only. */
   window.TCSApp = {
     calculatePayments: calculatePayments,
-    calculateRefund: calculateRefund,
     calculatePartialRefund: calculatePartialRefund,
     updatePartialPackageInputs: updatePartialPackageInputs,
     resetPayments: resetPayments,
-    resetRefund: resetRefund,
     resetPartialRefund: resetPartialRefund,
     selectTab: selectTab
   };

@@ -1085,15 +1085,18 @@ unit('money fields use one shared parser across all three tabs', function () {
     assert.strictEqual(ref.ok, true, 'refund rejected ' + v);
     assert.strictEqual(ref.refund, expected, 'refund differs for ' + v);
 
-    /* Partial: zero TPP and 0% -> the one selected package's allocated paid
-       equals the parsed amount, when the package is the only one. */
+    /* Partial: zero TPP -> the one selected package's allocated paid equals
+       the parsed amount, when the package is the only one. Asserted on
+       allocatedPaid, which is what this fixture's comment always described:
+       the old `nonRefundPercent: '0'` trick for making refund equal the
+       parsed amount no longer exists now the 20% rate is fixed policy. */
     var par = TCSCalc.computePartialRefund({
-      packageCount: '1', tpp: '0', nonRefundPercent: '0', amountPaid: v,
+      packageCount: '1', tpp: '0', amountPaid: v,
       totalPackagePrice: '100000',
       packages: [{ price: '100000', selected: true }]
     });
     assert.strictEqual(par.ok, true, 'partial rejected ' + v);
-    assert.strictEqual(par.packages[0].refund, expected, 'partial differs for ' + v);
+    assert.strictEqual(par.packages[0].allocatedPaid, expected, 'partial differs for ' + v);
   });
 });
 
@@ -1436,6 +1439,212 @@ unit('the typed total does not drive the allocation', function () {
 unit('PARTIAL_DEFAULTS carries the new field', function () {
   assert.strictEqual(TCSCalc.PARTIAL_DEFAULTS.totalPackagePrice, '',
     'Clear must reset Total Package Price');
+});
+
+/* ---- per-package TPP eligibility (item 3) ----
+   TPP is purchased per package. A package WITHOUT TPP is not refundable at
+   all: it stays on the receipt showing $0.00 for tracking, but pays nothing.
+   Written to assert the intended behaviour, so these fail until it exists.
+
+   Amount Paid means everything the customer paid INCLUDING TPP. That
+   distinction is what made the first specification of this feature look
+   self-contradictory, and it is why the field hints below are tested too. */
+
+function partialTpp(prices, tppEach, hadTpp, paid, selected) {
+  return TCSCalc.computePartialRefund({
+    packageCount: String(prices.length),
+    tpp: String(tppEach),
+    totalPackagePrice: prices.reduce(function (a, b) { return a + b; }, 0).toFixed(2),
+    amountPaid: String(paid),
+    packages: prices.map(function (p, i) {
+      return {
+        price: String(p),
+        selected: selected ? !!selected[i] : true,
+        hadTpp: hadTpp[i]
+      };
+    })
+  });
+}
+
+unit('acceptance case 1: all three packages carry TPP', function () {
+  /* 3 x $1000, TPP $200 on all three, paid $3600 = $3000 + $600 TPP. */
+  var r = partialTpp([1000, 1000, 1000], 200, [true, true, true], 3600);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.totalTpp, 600, 'totalTpp must be tppEach x 3');
+  assert.strictEqual(r.tripValue, 3600);
+  assert.strictEqual(r.packages[0].refund, 800);
+  assert.strictEqual(r.packages[1].refund, 800);
+  assert.strictEqual(r.packages[2].refund, 800);
+  assert.strictEqual(r.totalSelectedRefund, 2400, 'total refund must be $2400.00');
+});
+
+unit('acceptance case 2: only package 1 carries TPP', function () {
+  /* 3 x $1000, TPP $200 on pkg 1 only, paid $3200 = $3000 + $200 TPP. */
+  var r = partialTpp([1000, 1000, 1000], 200, [true, false, false], 3200);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.totalTpp, 200, 'totalTpp must count only TPP packages');
+  assert.strictEqual(r.tripValue, 3200, 'trip value must fall with fewer TPPs');
+  assert.strictEqual(r.packages[0].refund, 800, 'the TPP package refunds as today');
+  assert.strictEqual(r.packages[1].refund, 0, 'no TPP means no refund');
+  assert.strictEqual(r.packages[2].refund, 0, 'no TPP means no refund');
+  assert.strictEqual(r.totalSelectedRefund, 800);
+});
+
+unit('acceptance case 3: live-tool figure is unchanged', function () {
+  /* 3 x $1000, TPP $200 all three, paid $3000. This is the screenshot of the
+     shipped tool, so it pins that an all-TPP booking still behaves exactly as
+     it does today. */
+  var r = partialTpp([1000, 1000, 1000], 200, [true, true, true], 3000);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.totalSelectedRefund, 1800, 'all-TPP must match today exactly');
+  assert.strictEqual(r.packages[0].refund, 600);
+});
+
+unit('no TPP forces $0.00 even when include-in-refund is ticked', function () {
+  /* The contradictory combination. Two independent toggles now exist and TPP
+     eligibility must DOMINATE: an operator who ticks include-in-refund on a
+     non-TPP package must still be paid nothing. */
+  /* Paid 2200 = 2000 of packages + 200 TPP for the one package that had it,
+     which is exactly the tightened trip value for this mix. */
+  var r = partialTpp([1000, 1000], 200, [false, true], 2200, [true, true]);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.packages[0].hadTpp, false, 'hadTpp must be reported per package');
+  assert.strictEqual(r.packages[0].selected, true, 'the toggles stay independent');
+  assert.strictEqual(r.packages[0].refund, 0,
+    'hadTpp false + selected true must still refund 0.00');
+  /* ... and the non-TPP package must NOT contribute to the selected total. */
+  assert.strictEqual(r.totalSelectedRefund, r.packages[1].refund,
+    'a non-TPP package must add nothing to the total');
+});
+
+unit('a non-TPP package stays on the receipt at $0.00', function () {
+  /* Cody was explicit: the checkboxes drive receipting, so non-TPP packages
+     remain visible for tracking and the math record. Not hidden. */
+  var r = partialTpp([1000, 1000, 1000], 200, [true, false, false], 3200);
+  assert.strictEqual(r.packages.length, 3, 'all three packages must be reported');
+  assert.strictEqual(r.packages[1].price, 1000, 'its price is still recorded');
+  assert.strictEqual(r.packages[1].refund, 0);
+});
+
+unit('equivalence anchor: one-TPP form matches the single-package form', function () {
+  /* The old workaround was to enter ONLY the TPP package. Proportional
+     allocation returns the TPP package exactly its own price when the booking
+     is fully paid, so the new form is additive for tracking with no money
+     impact on the fully-paid case. If this breaks, the feature is mis-specified. */
+  var single = TCSCalc.computeRefund(
+    { totalCost: '2000', amountPaid: '2481', tpp: '481' },
+    new Date(sandbox.frozenMs));
+  assert.strictEqual(single.ok, true, single.error);
+  assert.strictEqual(single.refund, 1600, 'baseline single-package refund');
+
+  var three = partialTpp([2000, 2000, 2000], 481, [true, false, false], 6481);
+  assert.strictEqual(three.ok, true, three.error);
+  assert.strictEqual(three.totalSelectedRefund, 1600,
+    'the 3-package one-TPP form must agree with the single-package form');
+});
+
+unit('partial payment derives the TPP package allocation', function () {
+  /* Where the new form is genuinely better: $4000 against a $6481 trip. */
+  var r = partialTpp([2000, 2000, 2000], 481, [true, false, false], 4000);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.packages[0].refund, 773,
+    'TPP package refund must be derived, not guessed');
+  assert.strictEqual(r.packages[1].refund, 0);
+});
+
+unit('the trip-value ceiling tightens when fewer packages carry TPP', function () {
+  /* tripValue now depends on the TPP count, so the overpay guard moves. */
+  var allTpp = partialTpp([1000, 1000, 1000], 200, [true, true, true], 3600);
+  assert.strictEqual(allTpp.ok, true, 'paid 3600 is within an all-TPP trip value');
+
+  var oneTpp = partialTpp([1000, 1000, 1000], 200, [true, false, false], 3600);
+  assert.strictEqual(oneTpp.ok, false,
+    'paid 3600 must now exceed the lower one-TPP trip value');
+  assert.ok(/total trip value/i.test(oneTpp.error || ''), 'wrong error: ' + oneTpp.error);
+
+  /* exactly at the tightened ceiling is still legal */
+  var atCeiling = partialTpp([1000, 1000, 1000], 200, [true, false, false], 3200);
+  assert.strictEqual(atCeiling.ok, true, atCeiling.error);
+});
+
+unit('the phantom-TPP guard survives the per-package sum', function () {
+  /* af33718 exists because totalTpp was tppEach * packageCount, so a count
+     above the rendered rows billed TPP for rows that never existed and
+     silently under-refunded by $962. The multiplication has changed, so
+     re-prove the guard still catches the original defect. */
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '5', tpp: '481',
+    totalPackagePrice: '6000.00', amountPaid: '5000',
+    packages: [{ price: '1000.00', selected: true, hadTpp: true },
+               { price: '2000.00', selected: true, hadTpp: true },
+               { price: '3000.00', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(r.ok, false, 'count 5 with 3 rows must still be rejected');
+  assert.ok(/package price row/i.test(r.error || ''), 'wrong error: ' + r.error);
+  assert.strictEqual(r.clampedPackageCount, null,
+    'no clamp expected at count 5');
+});
+
+unit('the non-refundable rate is fixed at 20% and not an input', function () {
+  /* Item 2: policy is always 20%, so the editable field is gone and the
+     shared constant governs both paths. */
+  assert.strictEqual(TCSCalc.REFUND_NONREFUNDABLE_RATE, 0.20);
+  var r = partialTpp([1000], 200, [true], 1200);
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.packages[0].percentNonRefund, 200, '20% of $1000');
+  /* A supplied nonRefundPercent must be IGNORED, not honoured. */
+  var meddled = TCSCalc.computePartialRefund({
+    packageCount: '1', tpp: '200', nonRefundPercent: '90',
+    totalPackagePrice: '1000', amountPaid: '1200',
+    packages: [{ price: '1000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(meddled.ok, true, meddled.error);
+  assert.strictEqual(meddled.packages[0].percentNonRefund, 200,
+    'the rate must be fixed, not read from input');
+});
+
+unit('hadTpp defaults ON so current behaviour is the default', function () {
+  /* An entry with no hadTpp field must behave exactly as today. */
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '2', tpp: '200',
+    totalPackagePrice: '2000', amountPaid: '2400',
+    packages: [{ price: '1000', selected: true },
+               { price: '1000', selected: true }]
+  });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.totalTpp, 400, 'absent hadTpp must count as TPP');
+  assert.strictEqual(r.packages[0].hadTpp, true);
+});
+
+unit('amountPaid below totalTpp still behaves with mixed TPP', function () {
+  var r = partialTpp([1000, 1000, 1000], 200, [true, true, false], 100);
+  assert.strictEqual(r.ok, true, r.error);
+  /* Nothing can be refunded: the pool is empty and the non-TPP row is gated. */
+  r.packages.forEach(function (p, i) {
+    assert.strictEqual(p.refund, 0, 'package ' + (i + 1) + ' must refund 0.00');
+  });
+  assert.strictEqual(r.totalTpp, 400, 'only the two TPP packages are charged');
+});
+
+unit('PARTIAL_DEFAULTS drops the percentage input', function () {
+  assert.strictEqual(TCSCalc.PARTIAL_DEFAULTS.nonRefundPercent, undefined,
+    'the editable percentage is gone');
+});
+
+unit('a single selected package still shows the big total', function () {
+  /* Item 5: one package must be read the same way as several. */
+  var one = partialTpp([1000, 1000], 200, [true, true], 2400, [true, false]);
+  assert.strictEqual(one.ok, true, one.error);
+  assert.strictEqual(one.selectedCount, 1);
+  assert.strictEqual(one.showTotal, true, 'one package must show the big total');
+  assert.strictEqual(one.totalSelectedRefund, one.packages[0].refund);
+
+  var many = partialTpp([1000, 1000], 200, [true, true], 2400, [true, true]);
+  assert.strictEqual(many.showTotal, true, 'several packages still show it');
+
+  var none = partialTpp([1000, 1000], 200, [true, true], 2400, [false, false]);
+  assert.strictEqual(none.selectedCount, 0);
+  assert.strictEqual(none.showTotal, false, 'nothing selected shows no total');
 });
 
 unit('bounds constants match the documented thresholds', function () {
