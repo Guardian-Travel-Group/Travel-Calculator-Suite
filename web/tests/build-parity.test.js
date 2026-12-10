@@ -31,6 +31,44 @@ var WEBAPP = fs.readFileSync(path.join(ROOT, 'web', 'Webapp.html'), 'utf8');
 var APPJS = fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'app.js'), 'utf8');
 var CALCJS = fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'calc.js'), 'utf8');
 
+/* Renderers for the DYNAMIC comparisons. Static extraction cannot see text
+   that is assembled at runtime, so those checks render both builds instead. */
+var RENDER = require('./render-cards');
+var SANDBOX = require('./hta-sandbox').createSandbox(path.join(ROOT, 'TCS V5'));
+
+/* Compare the WORDS an operator reads, not the element boundaries carrying
+   them: the web build wraps each label and value in its own <span> while the
+   HTA emits "label value" in one <div>. Both read the same on screen, so only
+   whitespace is normalised - every wording, ordering and punctuation
+   difference stays visible. */
+function norm(list) {
+  return list.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/* Input shapes for the rendered-output comparison. Chosen to cover the TPP
+   eligibility branches, a partial payment, an unselected package and the
+   single-package layout, so the non-TPP sentence and the Math line are both
+   exercised. */
+var SHAPES = [
+  { name: '3 packages, TPP on all, paid 3600', raw: {
+      packageCount: '3', tpp: '200', totalPackagePrice: '3000', amountPaid: '3600',
+      packages: [{ price: '1000', selected: true, hadTpp: true },
+                 { price: '1000', selected: true, hadTpp: true },
+                 { price: '1000', selected: true, hadTpp: true }] } },
+  { name: '3 packages, TPP on package 1 only, paid 3200', raw: {
+      packageCount: '3', tpp: '200', totalPackagePrice: '3000', amountPaid: '3200',
+      packages: [{ price: '1000', selected: true, hadTpp: true },
+                 { price: '1000', selected: true, hadTpp: false },
+                 { price: '1000', selected: true, hadTpp: false }] } },
+  { name: 'partial payment with one package unselected', raw: {
+      packageCount: '2', tpp: '481', totalPackagePrice: '4000', amountPaid: '2000',
+      packages: [{ price: '2000', selected: true, hadTpp: true },
+                 { price: '2000', selected: false, hadTpp: true }] } },
+  { name: 'single-package layout', raw: {
+      packageCount: '1', tpp: '481', totalPackagePrice: '', amountPaid: '2481',
+      singlePackageLayout: true, singlePackagePrice: '2000' } }
+];
+
 var failures = [];
 var checks = 0;
 
@@ -333,34 +371,65 @@ check('panel headings match between builds', function () {
   assert.strictEqual(d, '', 'panel heading wording differs:' + d);
 });
 
-/* ---------- 8. dynamically built package-card text ---------- */
-check('package-card control labels match between builds', function () {
+/* ---------- 8. dynamically built text, compared as RENDERED ---------- */
+check('package-card rendered text is identical in both builds', function () {
   /* The per-package card is built in JAVASCRIPT in both builds, so its text
      never appears in the static markup the checks above read. That blind spot
      hid a real divergence: the HTA said "Include this package in refund" and
      "This package had TPP" while the web build said "Include in refund" and
      "Had TPP" - different words on the same two controls, under a green gate.
 
-     Both are extracted from source so no DOM is needed. */
-  function cardText(src) {
-    var out = [];
-    /* HTA: '...checkbox" onclick="calculatePartialRefund()" /> Include this...'
-       Anchored on the per-package checkbox ids so unrelated labels elsewhere in
-       the app (the Dark mode toggle, for one) are not dragged in. */
-    var re = /id="partialPackage(?:Cancel|HadTpp)'[^>]*\/>\s*([A-Z][A-Za-z0-9 ']{4,60}?)\s*<\/label>/g;
-    var m;
-    while ((m = re.exec(src))) out.push(decode(m[1]).trim());
-    /* web: createTextNode('Include in refund') */
-    var re2 = /createTextNode\(\s*'([^']{4,60})'\s*\)/g;
-    while ((m = re2.exec(src))) out.push(decode(m[1]).trim());
-    return out.sort().filter(function (v, i, a) { return a.indexOf(v) === i; });
-  }
-  var h = cardText(HTA);
-  var w = cardText(APPJS);
-  assert.ok(h.length >= 2, 'extracted too few HTA card labels: ' + JSON.stringify(h));
-  assert.ok(w.length >= 2, 'extracted too few web card labels: ' + JSON.stringify(w));
-  var d = diffSets('HTA', h, 'web (app.js)', w);
-  assert.strictEqual(d, '', 'package-card control wording differs:' + d);
+     Extracting more literals would only move the boundary: the next
+     runtime-built string nobody enumerated would be invisible again. So both
+     builds are RENDERED and the visible text is read back. The web build runs
+     its real app.js against mini-dom.js; the HTA runs its real
+     updatePartialPackageInputs in the sandbox. Nothing here lists expected
+     wording, so a label no one thought of is still compared. */
+  [2, 3].forEach(function (count) {
+    var web = RENDER.renderWebCards(count, {});
+    var hta = RENDER.renderHtaCards(count, {});
+    var w = norm(web.cards);
+    var h = norm(RENDER.textFromHtml(hta.html));
+    assert.ok(h.length > 20, 'HTA rendered no card text at count ' + count);
+    assert.ok(w.length > 20, 'web rendered no card text at count ' + count);
+    assert.strictEqual(h, w,
+      'package-card rendered text differs at count ' + count +
+      '\n      HTA: ' + h + '\n      web: ' + w);
+  });
+});
+
+check('refund summary and results read identically in both builds', function () {
+  /* The same mechanism applied to every other runtime-built string: summary
+     group headings, row labels, the per-package result lines, the Math line
+     and the non-TPP sentence. This caught the HTA emitting a flat,
+     colon-suffixed summary while the web build rendered calc.js's row groups
+     as headings - the same figures read in two different shapes. */
+  SHAPES.forEach(function (s) {
+    var hta = SANDBOX.runPartialRefund(s.raw);
+    var web = RENDER.renderWebRefund(s.raw);
+    ['error', 'summary', 'results'].forEach(function (part) {
+      var h = norm(RENDER.textFromHtml(hta[part]));
+      var w = norm(web[part] || []);
+      assert.strictEqual(h, w,
+        'rendered ' + part + ' differs for ' + s.name +
+        '\n      HTA: ' + h.slice(0, 400) + '\n      web: ' + w.slice(0, 400));
+    });
+  });
+});
+
+check('single package renders no card and no checkboxes in either build', function () {
+  /* Cody's layout change, verified through the renderer rather than by
+     reading the source: at count 1 the card must not exist at all, which
+     also means neither checkbox exists. */
+  var web = RENDER.renderWebCards(1, {});
+  var hta = RENDER.renderHtaCards(1, {});
+  assert.strictEqual(norm(web.cards), '', 'web rendered a card at count 1');
+  assert.strictEqual(norm(RENDER.textFromHtml(hta.html)), '',
+    'HTA rendered a card at count 1');
+  assert.ok(web.singleFieldHidden === false && hta.singleFieldHidden === false,
+    'the single-package Package Price field must be VISIBLE at count 1');
+  assert.ok(web.totalFieldHidden === true && hta.totalFieldHidden === true,
+    'Total Package Price must be hidden at count 1 in both builds');
 });
 
 /* ---------- 9. field PLACEMENT, not just field text ---------- */

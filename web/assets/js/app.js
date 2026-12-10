@@ -437,7 +437,7 @@
       checkInput.checked = prior.selected;
       checkInput.addEventListener('change', calculatePartialRefund);
       check.appendChild(checkInput);
-      check.appendChild(document.createTextNode('Include this package in refund'));
+      check.appendChild(document.createTextNode('Include in refund'));
       head.appendChild(check);
 
       /* Second, INDEPENDENT toggle: did this package carry TPP? A package
@@ -451,7 +451,7 @@
       tppInput.checked = prior.hadTpp === undefined ? true : !!prior.hadTpp;
       tppInput.addEventListener('change', calculatePartialRefund);
       tppCheck.appendChild(tppInput);
-      tppCheck.appendChild(document.createTextNode('This package had TPP'));
+      tppCheck.appendChild(document.createTextNode('Has TPP'));
       head.appendChild(tppCheck);
       card.appendChild(head);
 

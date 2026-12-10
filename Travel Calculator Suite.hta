@@ -194,6 +194,21 @@ body.dark .error {
   line-height: 1.45;
   font-size: 0.96em;
 }
+/* Group headings for the refund summary. The web build renders calc.js's
+   row groups as headings; these give the HTA the same visual structure. */
+.summaryGroup {
+  margin-bottom: 0.9em;
+}
+.summaryGroupTitle {
+  margin: 0 0 0.45em 0;
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #555;
+}
+body.dark .summaryGroupTitle {
+  color: #aaa;
+}
 .lineItem {
   padding: 0.7em 0.8em;
   margin-bottom: 0.45em;
@@ -675,13 +690,17 @@ function updatePartialPackageInputs() {
   }
   for (i = 1; i <= count; i++) {
     html += '<div class="packageEntry">';
+    /* CARD ORDER: title, then the two toggles, then Package Price. This
+       matches the web build's card, where the toggles sit on the title row
+       and the price field follows. build-parity compares the RENDERED
+       reading order of both cards, so this order is not cosmetic. */
     html += '<div class="packageEntryTitle">Package ' + i + '</div>';
+    html += '<div class="packageCheckRow"><label style="display:inline; font-weight:normal;">';
+    html += '<input id="partialPackageCancel' + i + '" type="checkbox" onclick="calculatePartialRefund()" /> Include in refund</label></div>';
+    html += '<div class="packageCheckRow"><label style="display:inline; font-weight:normal;">';
+    html += '<input id="partialPackageHadTpp' + i + '" type="checkbox" checked onclick="calculatePartialRefund()" /> Has TPP</label></div>';
     html += '<div class="field"><label for="partialPackagePrice' + i + '">Package Price</label>';
     html += '<input id="partialPackagePrice' + i + '" type="text" value="" onkeyup="calculatePartialRefund()" /></div>';
-    html += '<div class="packageCheckRow"><label style="display:inline; font-weight:normal;">';
-    html += '<input id="partialPackageCancel' + i + '" type="checkbox" onclick="calculatePartialRefund()" /> Include this package in refund</label></div>';
-    html += '<div class="packageCheckRow"><label style="display:inline; font-weight:normal;">';
-    html += '<input id="partialPackageHadTpp' + i + '" type="checkbox" checked onclick="calculatePartialRefund()" /> This package had TPP</label></div>';
     html += '</div>';
   }
   wrap.innerHTML = html;
@@ -894,17 +913,31 @@ function calculatePartialRefund() {
     }
   }
 
-  summaryHtml += '<div class="summaryRow"><strong>Number of Packages:</strong> ' + count + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Total Package Price:</strong> ' + formatMoney(totalPackagePrice) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>TPP Per Package:</strong> ' + formatMoney(tppEach) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Packages With TPP:</strong> ' + tppPackageCount + ' of ' + prices.length + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Total TPP:</strong> ' + formatMoney(totalTpp) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Amount Paid:</strong> ' + formatMoney(amountPaid) + '</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Non-Refundable Percentage:</strong> ' + nonRefundPercent + '% per package</div>';
-  summaryHtml += '<div class="summaryRow"><strong>Payment Allocation:</strong> TPP first, then remaining paid amount proportionally by package price</div>';
+  /* GROUPED SUMMARY. calc.js tags every summary row with a group ("Inputs",
+     "Non-Refundable", "Result") and the web build renders those groups as
+     headings. The HTA used to emit one flat list with colon-suffixed labels,
+     so the same figures were read in a different shape and wording in each
+     build. Groups, group order, row order and label text now match the web
+     build exactly; build-parity compares the RENDERED text of both. */
+  summaryHtml += '<div class="summaryGroup"><h4 class="summaryGroupTitle">Inputs</h4>';
+  summaryHtml += '<div class="summaryRow"><strong>Number of Packages</strong> ' + count + '</div>';
+  summaryHtml += '<div class="summaryRow"><strong>Total Package Price</strong> ' + formatMoney(totalPackagePrice) + '</div>';
+  summaryHtml += '<div class="summaryRow"><strong>TPP Per Package</strong> ' + formatMoney(tppEach) + '</div>';
+  summaryHtml += '<div class="summaryRow"><strong>Packages With TPP</strong> ' + tppPackageCount + ' of ' + prices.length + '</div>';
+  summaryHtml += '<div class="summaryRow"><strong>Amount Paid</strong> ' + formatMoney(amountPaid) + '</div>';
+  summaryHtml += '</div>';
+
+  summaryHtml += '<div class="summaryGroup"><h4 class="summaryGroupTitle">Non-Refundable</h4>';
+  summaryHtml += '<div class="summaryRow"><strong>Total TPP</strong> ' + formatMoney(totalTpp) + '</div>';
+  summaryHtml += '<div class="summaryRow"><strong>Non-Refundable Percentage</strong> ' + nonRefundPercent + '% per package</div>';
+  summaryHtml += '</div>';
+
+  summaryHtml += '<div class="summaryGroup"><h4 class="summaryGroupTitle">Result</h4>';
+  summaryHtml += '<div class="summaryRow"><strong>Payment Allocation</strong> TPP first, then remaining paid amount proportionally by package price</div>';
   if (amountPaidCents >= totalTppCents) {
-    summaryHtml += '<div class="summaryRow"><strong>Paid Amount Allocated to Package Prices:</strong> ' + formatMoney(centsToMoney(packagePoolCents)) + '</div>';
+    summaryHtml += '<div class="summaryRow"><strong>Paid Amount Allocated to Package Prices</strong> ' + formatMoney(centsToMoney(packagePoolCents)) + '</div>';
   }
+  summaryHtml += '</div>';
 
   for (i = 0; i < prices.length; i++) {
     var percentNonRefund = roundMoney(prices[i] * (nonRefundPercent / 100));
@@ -920,18 +953,21 @@ function calculatePartialRefund() {
     }
 
     if (selected[i]) {
+      /* RESULT CARD. Matches the web build's rendered reading order: the
+         package's refund sits beside its "Package N" heading, each detail is
+         a label/value pair WITHOUT a trailing colon, and the Math line closes
+         the card. The old HTA order put "Refund Due" last with colons on
+         every label, so the two builds read differently from the same data. */
       resultHtml += '<div class="lineItem">';
-      resultHtml += '<strong>Package ' + (i + 1) + '</strong><br />';
-      resultHtml += 'Package Price: ' + formatMoney(prices[i]) + '<br />';
+      resultHtml += '<strong>Package ' + (i + 1) + '</strong> ' + formatMoney(refund) + '<br />';
+      resultHtml += 'Package Price ' + formatMoney(prices[i]) + '<br />';
       if (!hadTpp[i]) {
-        resultHtml += 'No TPP purchased - this package is not refundable<br />';
-        resultHtml += '<strong>Refund Due: ' + formatMoney(refund) + '</strong>';
+        resultHtml += 'No TPP purchased - this package is not refundable';
       } else {
-        resultHtml += 'Estimated Paid Toward Package: ' + formatMoney(allocatedPaid[i]) + '<br />';
-        resultHtml += 'TPP Non-Refundable: ' + formatMoney(packageTpp) + '<br />';
-        resultHtml += nonRefundPercent + '% Non-Refundable: ' + formatMoney(percentNonRefund) + '<br />';
-        resultHtml += 'Total Non-Refundable: ' + formatMoney(nonRefundable) + '<br />';
-        resultHtml += '<strong>Refund Due: ' + formatMoney(refund) + '</strong><br />';
+        resultHtml += 'Estimated Paid Toward Package ' + formatMoney(allocatedPaid[i]) + '<br />';
+        resultHtml += 'TPP Non-Refundable ' + formatMoney(packageTpp) + '<br />';
+        resultHtml += nonRefundPercent + '% Non-Refundable ' + formatMoney(percentNonRefund) + '<br />';
+        resultHtml += 'Total Non-Refundable ' + formatMoney(nonRefundable) + '<br />';
         resultHtml += '<span class="adjustedNote">Math: ' + formatMoney(allocatedPaid[i]) + ' - (' + formatMoney(packageTpp) + ' + ' + formatMoney(percentNonRefund) + ') = ' + formatMoney(refund) + '</span>';
       }
       resultHtml += '</div>';
@@ -945,7 +981,7 @@ function calculatePartialRefund() {
   } else if (selectedCount >= 1) {
     /* The big Total Refund Due shows for ONE selected package too, so a
        single-package refund is read the same way as a multi-package one. */
-    resultHtml += '<div class="lineItem"><strong>Total Refund Due: ' + formatMoney(totalSelectedRefund) + '</strong></div>';
+    resultHtml += '<div class="lineItem"><strong>Total Refund Due</strong> ' + formatMoney(totalSelectedRefund) + '</div>';
   }
 
   byId("summaryBox3").innerHTML = summaryHtml;
@@ -1102,10 +1138,10 @@ Step 1: Number of Packages
 
 Step 2: TPP
 - Enter the TPP amount for one package
-- Tick "This package had TPP" on every package that was sold with TPP
+- Tick "Has TPP" on every package that was sold with TPP
 - A package WITHOUT TPP is not refundable at all: it still appears on the
   receipt for the record, but its refund is $0.00
-- That applies even if you tick "Include this package in refund"
+- That applies even if you tick "Include in refund"
 - The non-refundable share is fixed at 20% of each package price
 
 Step 3: Total Package Price and Amount Paid

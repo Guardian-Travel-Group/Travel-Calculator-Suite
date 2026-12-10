@@ -11,10 +11,36 @@
 var TCSCalc = require('../assets/js/calc.js');
 var formatMoney = TCSCalc.formatMoney;
 
+/* The PAYMENT tab's summary is a flat list with colon-suffixed labels, and it
+   is deliberately untouched - that tab is out of scope. Only the refund
+   summary is grouped. */
 function summaryRows(rows) {
   return rows.map(function (row) {
     return '<div class="summaryRow"><strong>' + row.label + ':</strong> ' + row.value + '</div>';
   }).join('');
+}
+
+/* Mirrors the HTA's GROUPED refund summary: calc.js tags each row with a
+   group and both builds render those groups as headings, in row order, with
+   no trailing colon on the label. */
+function groupedSummaryRows(rows) {
+  var out = '';
+  var order = [];
+  var buckets = {};
+  rows.forEach(function (row) {
+    var key = row.group || '';
+    if (!buckets[key]) { buckets[key] = []; order.push(key); }
+    buckets[key].push(row);
+  });
+  order.forEach(function (key) {
+    out += '<div class="summaryGroup">';
+    if (key) out += '<h4 class="summaryGroupTitle">' + key + '</h4>';
+    out += buckets[key].map(function (row) {
+      return '<div class="summaryRow"><strong>' + row.label + '</strong> ' + row.value + '</div>';
+    }).join('');
+    out += '</div>';
+  });
+  return out;
 }
 
 /* Mirrors app.js exactly: the clamp is written back whenever calc.js reports
@@ -89,18 +115,18 @@ function renderPartialRefund(raw) {
   var results = '';
   res.packages.forEach(function (pkg) {
     if (!pkg.selected) return;
+    /* Mirrors the HTA's card: the refund sits beside "Package N", detail
+       labels carry no trailing colon, and the Math line closes the card. */
     results += '<div class="lineItem">';
-    results += '<strong>Package ' + pkg.number + '</strong><br />';
-    results += 'Package Price: ' + formatMoney(pkg.price) + '<br />';
+    results += '<strong>Package ' + pkg.number + '</strong> ' + formatMoney(pkg.refund) + '<br />';
+    results += 'Package Price ' + formatMoney(pkg.price) + '<br />';
     if (!pkg.hadTpp) {
-      results += 'No TPP purchased - this package is not refundable<br />';
-      results += '<strong>Refund Due: ' + formatMoney(pkg.refund) + '</strong>';
+      results += 'No TPP purchased - this package is not refundable';
     } else {
-      results += 'Estimated Paid Toward Package: ' + formatMoney(pkg.allocatedPaid) + '<br />';
-      results += 'TPP Non-Refundable: ' + formatMoney(pkg.tpp) + '<br />';
-      results += res.nonRefundPercent + '% Non-Refundable: ' + formatMoney(pkg.percentNonRefund) + '<br />';
-      results += 'Total Non-Refundable: ' + formatMoney(pkg.nonRefundable) + '<br />';
-      results += '<strong>Refund Due: ' + formatMoney(pkg.refund) + '</strong><br />';
+      results += 'Estimated Paid Toward Package ' + formatMoney(pkg.allocatedPaid) + '<br />';
+      results += 'TPP Non-Refundable ' + formatMoney(pkg.tpp) + '<br />';
+      results += res.nonRefundPercent + '% Non-Refundable ' + formatMoney(pkg.percentNonRefund) + '<br />';
+      results += 'Total Non-Refundable ' + formatMoney(pkg.nonRefundable) + '<br />';
       results += '<span class="adjustedNote">Math: ' + formatMoney(pkg.allocatedPaid) + ' - (' + formatMoney(pkg.tpp) + ' + ' + formatMoney(pkg.percentNonRefund) + ') = ' + formatMoney(pkg.refund) + '</span>';
     }
     results += '</div>';
@@ -109,10 +135,10 @@ function renderPartialRefund(raw) {
   if (res.selectedCount === 0) {
     results = '<div class="lineItem">' + res.emptySelectionMessage + '</div>';
   } else if (res.showTotal) {
-    results += '<div class="lineItem"><strong>Total Refund Due: ' + formatMoney(res.totalSelectedRefund) + '</strong></div>';
+    results += '<div class="lineItem"><strong>Total Refund Due</strong> ' + formatMoney(res.totalSelectedRefund) + '</div>';
   }
 
-  return { error: '', summary: summaryRows(res.summary), results: results, packageCountField: field };
+  return { error: '', summary: groupedSummaryRows(res.summary), results: results, packageCountField: field };
 }
 
 module.exports = {

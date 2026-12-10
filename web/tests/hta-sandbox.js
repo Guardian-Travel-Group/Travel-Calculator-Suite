@@ -182,11 +182,36 @@ function createSandbox(htaPath, options) {
     };
   }
 
+  /* Render the per-package cards by running the HTA's OWN builder and
+     capturing the HTML it writes. Used by build-parity.test.js to compare
+     RENDERED text against the web build, which is the only way to see labels
+     that are assembled at runtime rather than written in markup. */
+  function renderPackageCards(count, values) {
+    clearPackageRows();
+    set('partialPackageCount', String(count));
+    Object.keys(values || {}).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = values[id];
+    });
+    context.updatePartialPackageInputs();
+    var wrap = document.getElementById('partialPackageInputs');
+    /* Tolerate a build that has no single-package slot (an older revision),
+       so a label comparison reports the LABELS rather than throwing. */
+    var singleRow = document.getElementById('partialSinglePackagePriceField');
+    var totalRow = document.getElementById('partialTotalPackagePriceField');
+    return {
+      html: wrap.innerHTML,
+      singleFieldHidden: singleRow ? singleRow.style.display === 'none' : null,
+      totalFieldHidden: totalRow ? totalRow.style.display === 'none' : null
+    };
+  }
+
   return {
     context: context,
     frozenMs: frozenMs,
     runPayments: runPayments,
-    runPartialRefund: runPartialRefund
+    runPartialRefund: runPartialRefund,
+    renderPackageCards: renderPackageCards
   };
 }
 

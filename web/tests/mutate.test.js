@@ -59,6 +59,8 @@ var NEEDED = [
   'web/tests/build-parity.test.js',
   'web/tests/hta-sandbox.js',
   'web/tests/legacy-render.js',
+  'web/tests/mini-dom.js',
+  'web/tests/render-cards.js',
   'web/tests/fixtures/refund-golden.json'
 ];
 
@@ -329,6 +331,31 @@ var FAULTS = [
     find: '    var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\\s/g, "") === "");',
     replace: '    var deriveTotalPackagePrice = (totalPackagePriceRaw.replace(/\\s/g, "") === "");',
     note: 'would silently skip reconciliation on multi-package receipts'
+  },
+  {
+    /* B.T's addition: reword a DYNAMICALLY BUILT label in ONE build only.
+       This is the fault class the gate was blind to before the rendered
+       comparison existed - the string never appears in static markup, so no
+       amount of markup extraction could catch it. Judged by build-parity,
+       which renders both cards and diffs the visible text. */
+    id: 'dynamic-card-label-drift-one-build',
+    label: 'reword a runtime-built card label in the HTA only',
+    file: 'TCS V5',
+    find: ' /> Has TPP</label></div>\'',
+    replace: ' /> Had TPP</label></div>\'',
+    suite: 'build-parity',
+    note: 'runtime-built label drift is invisible to static extraction'
+  },
+  {
+    /* The same class on the RESULT card rather than the input card, and in
+       the web build rather than the HTA, so neither side is privileged. */
+    id: 'dynamic-result-label-drift-web',
+    label: 'reword a runtime-built result label in the web build only',
+    file: 'web/assets/js/app.js',
+    find: "['Total Non-Refundable', fm(pkg.nonRefundable)]",
+    replace: "['Total Nonrefundable', fm(pkg.nonRefundable)]",
+    suite: 'build-parity',
+    note: 'result-card wording must match the HTA character for character'
   },
   {
     /* B.T's fault 1: drop the implied-true rule so a single package, whose

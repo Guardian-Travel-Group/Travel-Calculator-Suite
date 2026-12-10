@@ -44,7 +44,9 @@ web/
     hta-sandbox.js        loads the real HTA's <script> into a stubbed DOM
     legacy-render.js      re-renders the port's output as the HTA's HTML
     parity.test.js        727 assertions: port vs. live HTA code
-    build-parity.test.js  15 checks: the two builds' USER-VISIBLE STRINGS
+    build-parity.test.js  17 checks: the two builds' USER-VISIBLE STRINGS
+    mini-dom.js           a DOM small enough to run app.js in Node
+    render-cards.js       renders both builds for the dynamic comparisons
     capture-refund-golden.js  regenerates fixtures/refund-golden.json
     fixtures/
       refund-golden.json  93 expectations captured from the HTA at 513f990
@@ -67,9 +69,9 @@ Authoritative source artifact:
 
 | File | md5 |
 | --- | --- |
-| `TCS V5` | `19f31e68feecb1a9347d9cd3ab749fe6` |
-| `Travel Calculator Suite.hta` | `19f31e68feecb1a9347d9cd3ab749fe6` |
-| `installer-package/Travel Calculator Suite.hta` | `19f31e68feecb1a9347d9cd3ab749fe6` |
+| `TCS V5` | `01918350b998072ef3c32d60f5e32639` |
+| `Travel Calculator Suite.hta` | `01918350b998072ef3c32d60f5e32639` |
+| `installer-package/Travel Calculator Suite.hta` | `01918350b998072ef3c32d60f5e32639` |
 
 All three are byte-identical and are the only copies containing the
 Complete Refund Calculator tab. (`Travel-Calculator-Suite V3` and
@@ -110,14 +112,30 @@ Current status: **727 passed, 0 failed** (578 scenarios compared against live
 HTA code, 93 compared against the captured 513f990 refund golden, + 56 unit
 invariants).
 
-A second gate, `build-parity.test.js`, is **15 checks, 0 failed**. It compares
-what an OPERATOR READS in each build - tab labels, field labels, hint text and
-its placement, panel headings, button text, error sentences, the dynamically
-built package-card control labels, and field PLACEMENT - and is the only gate
-that can see UI drift. Output parity cannot: both builds share `calc.js`,
-so they agree on arithmetic even while one of them is showing a
-different tab set, different labels, or a different heading. That is exactly
-how the HTA kept shipping a merged-away Refund tab under a green suite.
+A second gate, `build-parity.test.js`, is **17 checks, 0 failed**. It compares
+what an OPERATOR READS in each build and is the only gate that can see UI
+drift. Output parity cannot: both builds share `calc.js`, so they agree on
+arithmetic even while one of them is showing a different tab set, different
+labels, or a different heading. That is exactly how the HTA kept shipping a
+merged-away Refund tab under a green suite.
+
+It works in two layers, because one is not enough:
+
+- **Static extraction** for text written in markup: tab labels, field labels,
+  hint text and placement, panel headings, button text, error sentences.
+- **Rendered comparison** for text built at RUNTIME. The per-package card,
+  the summary rows and the result lines are assembled in JavaScript
+  (`createTextNode` in `app.js`, string concatenation in the HTA), so they
+  appear in no markup file and static extraction is structurally blind to
+  them. Both builds are therefore RENDERED and their visible text diffed:
+  the web build runs its real `app.js` against `mini-dom.js`, the HTA runs
+  its real builder in the sandbox.
+
+That second layer exists because the first one reported green while the two
+builds disagreed on both checkbox labels and on the entire shape of the
+summary. Enumerating more literals would only have moved the blind spot to
+the next string nobody listed.
+
 
 Coverage includes the three gates called out for review:
 
@@ -186,8 +204,10 @@ by `--markdown`; regenerate it rather than editing by hand.
 | suppress the big total for a single selected package | 52 |
 | require Total Package Price even with a single package (UI-only derive) | 9 |
 | derive the total whenever it is blank, not only for a single package | 29 |
+| reword a runtime-built card label in the HTA only | 1 |
+| reword a runtime-built result label in the web build only | 1 |
 | drop the implied-true rule so one package silently refunds $0.00 | 5 |
-| move the single-package price out of Receipt details in the web build only | 1 |
+| move the single-package price out of Receipt details in the web build only | 2 |
 | derive the single-package total from the wrong price row | 8 |
 | reword a field label in the HTA only (build-parity must catch it) | 1 |
 | drop the Number of Packages vs priced rows check entirely | 9 |
@@ -525,7 +545,7 @@ Each package card carries two **independent** checkboxes:
 | Toggle | Meaning |
 | --- | --- |
 | Include in refund | should this package appear in the receipting |
-| Had TPP | was this package sold with TPP |
+| Has TPP | was this package sold with TPP |
 
 ```
 totalTpp  = tppEach * (number of packages with hadTpp)   // not tppEach * count
