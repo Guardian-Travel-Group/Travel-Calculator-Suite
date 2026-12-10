@@ -710,9 +710,25 @@ function updatePartialPackageInputs() {
     html += '</div>';
   }
   wrap.innerHTML = html;
+  /* Single-package mode: hide the redundant Total Package Price field, exactly
+     as the web build does, so both products ask for the same inputs. The
+     engine derives the value when the field is blank, so hiding it is safe. */
+  syncSinglePackageMode();
   byId("summaryBox3").innerHTML = "";
   byId("resultsBox3").innerHTML = "";
   setPanelHeights();
+}
+
+function syncSinglePackageMode() {
+  var row = byId("partialTotalPackagePriceField");
+  if (!row) return;
+  var count = parseInt(byId("partialPackageCount").value, 10);
+  if (count === 1) {
+    row.style.display = "none";
+    byId("partialTotalPackagePrice").value = "";
+  } else {
+    row.style.display = "";
+  }
 }
 
 function calculatePartialRefund() {
@@ -739,14 +755,22 @@ function calculatePartialRefund() {
   byId("summaryBox3").innerHTML = "";
   byId("resultsBox3").innerHTML = "";
 
-  if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(amountPaid) || isNaN(typedTotalPackagePrice)) {
+  /* SINGLE-PACKAGE MODE. With exactly one package the Total Package Price can
+     only equal that package's price, so requiring it means asking the operator
+     to match a number against itself. A blank field with one package is
+     DERIVED from the single price row below. A non-blank value is still
+     parsed, validated and reconciled exactly as before. */
+  var totalPackagePriceRaw = byId("partialTotalPackagePrice").value;
+  var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\s/g, "") === "");
+
+  if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(amountPaid) || (!deriveTotalPackagePrice && isNaN(typedTotalPackagePrice))) {
     byId("errorBox3").innerHTML = "Please complete the package count, TPP, total package price, amount paid, and all package prices.";
     setPanelHeights();
     return;
   }
   /* isNaN misses Infinity; a non-finite count would also drive the allocation
      loop below without end. */
-  if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(amountPaid) || !isFiniteNumber(typedTotalPackagePrice)) {
+  if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(amountPaid) || (!deriveTotalPackagePrice && !isFiniteNumber(typedTotalPackagePrice))) {
     byId("errorBox3").innerHTML = "Please complete the package count, TPP, total package price, amount paid, and all package prices.";
     setPanelHeights();
     return;
@@ -784,6 +808,12 @@ function calculatePartialRefund() {
   }
 
   totalPackagePrice = roundMoney(totalPackagePrice);
+  /* Single-package mode: the typed total was left blank, so it IS the one
+     package's price. Set it here, after the row sum exists, so the
+     reconciliation check below sees two equal figures. */
+  if (deriveTotalPackagePrice) {
+    typedTotalPackagePrice = totalPackagePrice;
+  }
   /* TPP is charged per package that actually carried it, replacing
      tppEach * count. The phantom-TPP guard below still rejects count > rows,
      and this sum is driven by the rows that exist rather than the typed
@@ -1080,7 +1110,7 @@ Step 4: Calculate
               <label for="partialTpp">TPP Amount Per Package</label>
               <input id="partialTpp" type="text" value="481" onkeyup="calculatePartialRefund()" />
             </div>
-            <div class="field">
+            <div class="field" id="partialTotalPackagePriceField">
               <label for="partialTotalPackagePrice">Total Package Price (does not include TPP)</label>
               <input id="partialTotalPackagePrice" type="text" value="" onkeyup="calculatePartialRefund()" />
             </div>

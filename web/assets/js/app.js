@@ -445,9 +445,6 @@
       priceInput.autocomplete = 'off';
       priceInput.id = 'partialPackagePrice' + i;
       priceInput.value = prior.price;
-      /* In single-package mode the hidden Total Package Price is derived from
-         this row, so it must track every keystroke. */
-      priceInput.addEventListener('input', syncSinglePackageMode);
       priceInput.addEventListener('input', calculatePartialRefund);
       moneyWrap.appendChild(priceInput);
       field.appendChild(moneyWrap);
@@ -463,17 +460,16 @@
 
   /* With ONE package, Total Package Price is redundant: it can only equal that
      package's price, so showing it asks the operator to match a figure against
-     itself. Hide the field and derive it from the single row. */
+     itself. Hide the field and leave it BLANK - calc.js derives the value from
+     the single price row, and the HTA does the same, so both builds require
+     exactly the same inputs. */
   function syncSinglePackageMode() {
     var field = byId('partialTotalPackagePriceField');
     if (!field) return;
     var count = parseInt(byId('partialPackageCount').value, 10);
     var single = count === 1;
     field.style.display = single ? 'none' : '';
-    if (single) {
-      var priceEl = byId('partialPackagePrice1');
-      byId('partialTotalPackagePrice').value = priceEl ? priceEl.value : '';
-    }
+    if (single) byId('partialTotalPackagePrice').value = '';
   }
 
   function resetPartialRefund() {

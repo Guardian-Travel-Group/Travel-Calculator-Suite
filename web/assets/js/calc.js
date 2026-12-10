@@ -510,13 +510,29 @@
       return { ok: false, error: message, clampedPackageCount: clampedPackageCount };
     }
 
+    /* SINGLE-PACKAGE MODE. With exactly one package the Total Package Price
+       can only equal that package's price, so asking for it means asking the
+       operator to match a number against itself. When the field is left blank
+       and there is one package, it is DERIVED from the single price row.
+
+       This lives in the ENGINE, not in a UI layer, because a UI-only version
+       would mean the web app hides the field while the HTA still demands it -
+       two builds with different required inputs, which parity cannot see
+       because it only compares calculation output.
+
+       A non-blank value is still parsed, validated and reconciled exactly as
+       before, so supplying it is never silently ignored. */
+    var totalPackagePriceRaw = (raw.totalPackagePrice === undefined || raw.totalPackagePrice === null)
+      ? "" : String(raw.totalPackagePrice);
+    var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\s/g, "") === "");
+
     /* [HTA 734-738] validation order is load-bearing */
-    if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(amountPaid) || isNaN(typedTotalPackagePrice)) {
+    if (isNaN(count) || count < 1 || isNaN(tppEach) || isNaN(amountPaid) || (!deriveTotalPackagePrice && isNaN(typedTotalPackagePrice))) {
       return failEarly("Please complete the package count, TPP, total package price, amount paid, and all package prices.");
     }
     /* [HTA 739-745] isNaN misses Infinity; a non-finite count would also drive
        the allocation loop below without end. */
-    if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(amountPaid) || !isFiniteNumber(typedTotalPackagePrice)) {
+    if (!isFiniteNumber(count) || !isFiniteNumber(tppEach) || !isFiniteNumber(amountPaid) || (!deriveTotalPackagePrice && !isFiniteNumber(typedTotalPackagePrice))) {
       return failEarly("Please complete the package count, TPP, total package price, amount paid, and all package prices.");
     }
     /* [HTA 746-753] The allocation loop below runs `count` times regardless of
@@ -559,6 +575,13 @@
        exist rather than the typed count, so a count above the rendered rows
        can no longer bill TPP for rows that were never shown. */
     totalPackagePrice = roundMoney(totalPackagePrice);
+    /* Single-package mode: the typed total was left blank, so it IS the one
+       package's price. Set it here, after the row sum exists, so the
+       reconciliation check below sees two equal figures and the rest of the
+       function is completely unaware this ever happened. */
+    if (deriveTotalPackagePrice) {
+      typedTotalPackagePrice = totalPackagePrice;
+    }
     tppPackageCount = 0;
     for (i = 0; i < hadTpp.length; i++) {
       if (hadTpp[i]) tppPackageCount++;

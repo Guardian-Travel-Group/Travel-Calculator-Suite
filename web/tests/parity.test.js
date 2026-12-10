@@ -388,6 +388,29 @@ checkPartial('count 1 single package', partialRaw({
   packageCount: '1', amountPaid: '1481',
   packages: pkgs([['1000', true]])
 }));
+/* Single-package mode: the typed total is left BLANK and must be derived from
+   the one price row, identically in both builds. An explicit '' is passed so
+   partialRaw's auto-reconcile does not fill it in.
+
+   This pair of scenarios is what the UI-only version of the feature failed:
+   the web app hid the field and filled it in behind the scenes while the HTA
+   still demanded it, so the two builds required different inputs. Driving the
+   blank through BOTH engines is the only way that shows up here. */
+checkPartial('count 1 blank total is derived', partialRaw({
+  packageCount: '1', amountPaid: '2481', tpp: '481',
+  totalPackagePrice: '',
+  packages: pkgs([['2000', true]])
+}));
+checkPartial('count 1 blank total, package not selected', partialRaw({
+  packageCount: '1', amountPaid: '2481', tpp: '481',
+  totalPackagePrice: '',
+  packages: pkgs([['2000', false]])
+}));
+checkPartial('count 2 blank total still errors', partialRaw({
+  packageCount: '2', amountPaid: '2400', tpp: '200',
+  totalPackagePrice: '',
+  packages: pkgs([['1000', true], ['1000', true]])
+}));
 checkPartial('count 2 with hole in row 1', partialRaw({
   packageCount: '2', amountPaid: '3000', packages: [null, { price: '1000', selected: true }]
 }));
@@ -1138,12 +1161,15 @@ unit('parsePercent is exported and shared by both percentage fields', function (
   assert.ok(isNaN(TCSCalc.parsePercent('1,0')), '1,0 should be NaN');
   assert.ok(isNaN(TCSCalc.parsePercent('')), 'empty should be NaN');
 
-  /* The partial tab's percentage must use the same rule. */
-  var r = TCSCalc.computePartialRefund({
-    packageCount: '1', tpp: '0', nonRefundPercent: '150abc', amountPaid: '100',
-    packages: [{ price: '1000', selected: true }]
+  /* The DEPOSIT percentage must use the same rule. The partial tab no longer
+     has a percentage input at all - the 20% rate is fixed policy - so a junk
+     `nonRefundPercent` is now correctly IGNORED there rather than rejected.
+     That is asserted by 'the non-refundable rate is fixed at 20%'. */
+  var p = TCSCalc.computePayments({
+    packagePrice: '1000', depositType: 'percent', depositPercent: '150abc',
+    depositAmount: '0', totalPayments: '4', firstMatchesDeposit: 'no'
   });
-  assert.strictEqual(r.ok, false, 'partial accepted junk percentage');
+  assert.strictEqual(p.ok, false, 'deposit accepted junk percentage');
 });
 
 /* ---- deposit upper bound (defect 2) ----
@@ -1645,6 +1671,67 @@ unit('a single selected package still shows the big total', function () {
   var none = partialTpp([1000, 1000], 200, [true, true], 2400, [false, false]);
   assert.strictEqual(none.selectedCount, 0);
   assert.strictEqual(none.showTotal, false, 'nothing selected shows no total');
+});
+
+unit('single-package mode derives Total Package Price in the ENGINE', function () {
+  /* The field is redundant with one package, so a blank total must be derived
+     from the single price row rather than demanded.
+
+     This assertion exists because the first version of this feature lived in
+     app.js only: the web app hid the field and quietly filled it in, while the
+     HTA still required it. Two builds with different REQUIRED INPUTS. Parity
+     could not see it, because parity compares calculation OUTPUT and both
+     engines agreed perfectly once the input was supplied. The rule therefore
+     belongs in calc.js, where both builds share it. */
+  var derived = TCSCalc.computePartialRefund({
+    packageCount: '1', tpp: '481', amountPaid: '2481',
+    totalPackagePrice: '',
+    packages: [{ price: '2000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(derived.ok, true, derived.error);
+  assert.strictEqual(derived.totalPackagePrice, 2000, 'derived from the single row');
+  assert.strictEqual(derived.totalSelectedRefund, 1600,
+    'must equal the single-package refund');
+
+  /* Omitting the key entirely behaves the same as a blank string. */
+  var omitted = TCSCalc.computePartialRefund({
+    packageCount: '1', tpp: '481', amountPaid: '2481',
+    packages: [{ price: '2000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(omitted.ok, true, omitted.error);
+  assert.strictEqual(omitted.totalSelectedRefund, 1600);
+
+  /* A SUPPLIED total is still validated, never silently ignored. */
+  var wrong = TCSCalc.computePartialRefund({
+    packageCount: '1', tpp: '481', amountPaid: '2481',
+    totalPackagePrice: '1999',
+    packages: [{ price: '2000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(wrong.ok, false, 'a wrong typed total must still be caught');
+  assert.ok(/add up to/i.test(wrong.error || ''), 'wrong error: ' + wrong.error);
+
+  /* And a correct typed total still works. */
+  var typed = TCSCalc.computePartialRefund({
+    packageCount: '1', tpp: '481', amountPaid: '2481',
+    totalPackagePrice: '2000',
+    packages: [{ price: '2000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(typed.ok, true, typed.error);
+  assert.strictEqual(typed.totalSelectedRefund, 1600);
+});
+
+unit('a blank total is still REQUIRED with more than one package', function () {
+  /* Deriving is only safe when there is exactly one row. With two or more the
+     blank total must still produce the complete-the-fields error, because the
+     reconciliation check is the only thing catching a mistyped package price. */
+  var blank = TCSCalc.computePartialRefund({
+    packageCount: '2', tpp: '200', amountPaid: '2400',
+    totalPackagePrice: '',
+    packages: [{ price: '1000', selected: true, hadTpp: true },
+               { price: '1000', selected: true, hadTpp: true }]
+  });
+  assert.strictEqual(blank.ok, false, 'two packages must still require the total');
+  assert.ok(/please complete/i.test(blank.error || ''), 'wrong error: ' + blank.error);
 });
 
 unit('bounds constants match the documented thresholds', function () {

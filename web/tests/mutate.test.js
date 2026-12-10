@@ -309,6 +309,22 @@ var FAULTS = [
     note: 'one package must still show the big Total Refund Due'
   },
   {
+    id: 'single-package-total-not-derived',
+    label: 'require Total Package Price even with a single package (UI-only derive)',
+    file: 'web/assets/js/calc.js',
+    find: '    var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\\s/g, "") === "");',
+    replace: '    var deriveTotalPackagePrice = false;',
+    note: 'reverts the derive to the HTA-diverging UI-only version'
+  },
+  {
+    id: 'derive-total-for-every-count',
+    label: 'derive the total whenever it is blank, not only for a single package',
+    file: 'web/assets/js/calc.js',
+    find: '    var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\\s/g, "") === "");',
+    replace: '    var deriveTotalPackagePrice = (totalPackagePriceRaw.replace(/\\s/g, "") === "");',
+    note: 'would silently skip reconciliation on multi-package receipts'
+  },
+  {
     id: 'drop-count-rows-check',
     label: 'drop the Number of Packages vs priced rows check entirely',
     file: 'web/assets/js/calc.js',
