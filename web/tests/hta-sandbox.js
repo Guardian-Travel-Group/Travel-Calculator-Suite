@@ -25,7 +25,9 @@ var STATIC_IDS = [
   'packagePrice', 'depositType', 'depositPercent', 'depositAmount', 'totalPayments',
   'firstMatchesDeposit', 'depositPercentWrap', 'depositAmountWrap',
   'partialPackageCount', 'partialTpp',
-  'partialTotalPackagePrice', 'partialTotalPackagePriceField', 'partialAmountPaid',
+  'partialTotalPackagePrice', 'partialTotalPackagePriceField',
+  'partialSinglePackagePrice', 'partialSinglePackagePriceField',
+  'partialAmountPaid',
   'partialPackageInputs'
 ];
 
@@ -158,10 +160,21 @@ function createSandbox(htaPath, options) {
     set('partialTotalPackagePrice',
       raw.totalPackagePrice === undefined ? '' : raw.totalPackagePrice);
     set('partialAmountPaid', raw.amountPaid);
-    (raw.packages || []).forEach(function (pkg, idx) {
-      if (pkg === null || pkg === undefined) return; /* reproduce a missing row */
-      addPackageRow(idx + 1, pkg.price, pkg.selected, pkg.hadTpp);
-    });
+
+    /* SINGLE-PACKAGE LAYOUT: with one package the card is not rendered at all,
+       so neither checkbox exists and the price lives in Receipt details. Only
+       this mode can exercise the implied-toggle rule, because that rule is
+       about what an ABSENT control means. `singlePackageLayout` reproduces it
+       faithfully: no rows are added, only the Receipt details field is set. */
+    if (raw.singlePackageLayout) {
+      set('partialSinglePackagePrice', raw.singlePackagePrice);
+    } else {
+      set('partialSinglePackagePrice', '');
+      (raw.packages || []).forEach(function (pkg, idx) {
+        if (pkg === null || pkg === undefined) return; /* reproduce a missing row */
+        addPackageRow(idx + 1, pkg.price, pkg.selected, pkg.hadTpp);
+      });
+    }
     context.calculatePartialRefund();
     return {
       error: read('errorBox3'), summary: read('summaryBox3'), results: read('resultsBox3'),

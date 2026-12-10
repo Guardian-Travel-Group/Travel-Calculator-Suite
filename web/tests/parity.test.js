@@ -432,6 +432,35 @@ checkPartial('count 1 blank total, package not selected', partialRaw({
   totalPackagePrice: '',
   packages: pkgs([['2000', false]])
 }));
+/* SINGLE-PACKAGE LAYOUT (Cody's change): the card is gone, so NEITHER
+   checkbox is on screen. An absent include-in-refund control reads as false,
+   which would silently refund $0.00 - these scenarios drive that exact layout
+   through both builds so the implied-true rule is actually exercised. */
+checkPartial('single-package layout, no checkboxes on screen', {
+  packageCount: '1', amountPaid: '2481', tpp: '481',
+  totalPackagePrice: '',
+  singlePackageLayout: true,
+  singlePackagePrice: '2000'
+});
+checkPartial('single-package layout with a comma-formatted price', {
+  packageCount: '1', amountPaid: '2481', tpp: '481',
+  totalPackagePrice: '',
+  singlePackageLayout: true,
+  singlePackagePrice: '2,000'
+});
+checkPartial('single-package layout, partial payment', {
+  packageCount: '1', amountPaid: '1200', tpp: '481',
+  totalPackagePrice: '',
+  singlePackageLayout: true,
+  singlePackagePrice: '2000'
+});
+checkPartial('single-package layout, blank price errors', {
+  packageCount: '1', amountPaid: '2481', tpp: '481',
+  totalPackagePrice: '',
+  singlePackageLayout: true,
+  singlePackagePrice: ''
+});
+
 checkPartial('count 2 blank total still errors', partialRaw({
   packageCount: '2', amountPaid: '2400', tpp: '200',
   totalPackagePrice: '',
@@ -1551,6 +1580,64 @@ unit('acceptance case 3: live-tool figure is unchanged', function () {
   assert.strictEqual(r.totalSelectedRefund, 1800, 'all-TPP must match today exactly');
   assert.strictEqual(r.packages[0].refund, 600);
 });
+
+unit('single-package toggles are implied true by the shared engine', function () {
+  /* Cody's layout change hides both per-package checkboxes when there is one
+     package. The DOM default for an absent checkbox is FALSE, so without this
+     rule a one-package refund would silently come back $0.00. */
+  var one = TCSCalc.impliedSinglePackageToggles('1');
+  assert.ok(one, 'count 1 must imply the toggles');
+  assert.strictEqual(one.selected, true, 'a lone package must be included');
+  assert.strictEqual(one.hadTpp, true, 'a lone package must be treated as having TPP');
+
+  assert.strictEqual(TCSCalc.impliedSinglePackageToggles('2'), null,
+    'two packages must keep their own per-card toggles');
+  assert.strictEqual(TCSCalc.impliedSinglePackageToggles('0'), null,
+    'an invalid count must not imply anything');
+  assert.strictEqual(TCSCalc.impliedSinglePackageToggles(''), null,
+    'a blank count must not imply anything');
+});
+
+unit('implied toggles do NOT change the engine API for explicit callers', function () {
+  /* B.T was explicit: computePartialRefund with one package and hadTpp false
+     must still return $0.00. The implied rule is about what a UI COLLECTS when
+     the controls are off screen, not about what the engine does with values it
+     was actually given. */
+  /* Paid 2000 and no TPP, so the tightened ceiling (package prices + TPP for
+     packages that carried it) is exactly 2000. Paying 2481 here would be
+     rejected for exceeding the trip value - correctly, since no TPP was
+     bought - which would test the ceiling rather than the eligibility gate. */
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '1',
+    tpp: '481',
+    totalPackagePrice: '',
+    amountPaid: '2000',
+    packages: [{ price: '2000', selected: true, hadTpp: false }]
+  });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.packages[0].refund, 0,
+    'an explicit hadTpp false must still refund 0.00 with one package');
+  assert.strictEqual(r.totalSelectedRefund, 0,
+    'and must not contribute to the selected total');
+});
+
+unit('a single package with the implied toggles refunds the full 1600.00', function () {
+  /* The end-to-end effect of the layout change: the UI collects no checkbox
+     values, applies the shared implied rule, and the operator gets the same
+     $1600.00 the equivalence anchor has always produced. */
+  var implied = TCSCalc.impliedSinglePackageToggles('1');
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '1',
+    tpp: '481',
+    totalPackagePrice: '',
+    amountPaid: '2481',
+    packages: [{ price: '2000', selected: implied.selected, hadTpp: implied.hadTpp }]
+  });
+  assert.strictEqual(r.ok, true, r.error);
+  assert.strictEqual(r.totalPackagePrice, 2000, 'derived from the single row');
+  assert.strictEqual(r.totalSelectedRefund, 1600, 'the anchor value, via implied toggles');
+});
+
 
 unit('no TPP forces $0.00 even when include-in-refund is ticked', function () {
   /* The contradictory combination. Two independent toggles now exist and TPP

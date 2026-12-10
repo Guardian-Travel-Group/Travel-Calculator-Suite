@@ -43,8 +43,8 @@ web/
   tests/
     hta-sandbox.js        loads the real HTA's <script> into a stubbed DOM
     legacy-render.js      re-renders the port's output as the HTA's HTML
-    parity.test.js        720 assertions: port vs. live HTA code
-    build-parity.test.js  12 checks: the two builds' USER-VISIBLE STRINGS
+    parity.test.js        727 assertions: port vs. live HTA code
+    build-parity.test.js  15 checks: the two builds' USER-VISIBLE STRINGS
     capture-refund-golden.js  regenerates fixtures/refund-golden.json
     fixtures/
       refund-golden.json  93 expectations captured from the HTA at 513f990
@@ -67,9 +67,9 @@ Authoritative source artifact:
 
 | File | md5 |
 | --- | --- |
-| `TCS V5` | `e27f76ec9861431a265fabee33c8e43e` |
-| `Travel Calculator Suite.hta` | `e27f76ec9861431a265fabee33c8e43e` |
-| `installer-package/Travel Calculator Suite.hta` | `e27f76ec9861431a265fabee33c8e43e` |
+| `TCS V5` | `19f31e68feecb1a9347d9cd3ab749fe6` |
+| `Travel Calculator Suite.hta` | `19f31e68feecb1a9347d9cd3ab749fe6` |
+| `installer-package/Travel Calculator Suite.hta` | `19f31e68feecb1a9347d9cd3ab749fe6` |
 
 All three are byte-identical and are the only copies containing the
 Complete Refund Calculator tab. (`Travel-Calculator-Suite V3` and
@@ -106,15 +106,16 @@ both implementations over the same inputs, and asserts the resulting
 error / summary / results HTML is **identical string-for-string** — so a drift
 of one cent, one label, or one validation message fails the run.
 
-Current status: **720 passed, 0 failed** (574 scenarios compared against live
-HTA code, 93 compared against the captured 513f990 refund golden, + 53 unit
+Current status: **727 passed, 0 failed** (578 scenarios compared against live
+HTA code, 93 compared against the captured 513f990 refund golden, + 56 unit
 invariants).
 
-A second gate, `build-parity.test.js`, is **12 checks, 0 failed**. It compares
+A second gate, `build-parity.test.js`, is **15 checks, 0 failed**. It compares
 what an OPERATOR READS in each build - tab labels, field labels, hint text and
-its placement, panel headings, button text and error sentences - and is the
-only gate that can see UI drift. Output parity cannot: both builds share
-`calc.js`, so they agree on arithmetic even while one of them is showing a
+its placement, panel headings, button text, error sentences, the dynamically
+built package-card control labels, and field PLACEMENT - and is the only gate
+that can see UI drift. Output parity cannot: both builds share `calc.js`,
+so they agree on arithmetic even while one of them is showing a
 different tab set, different labels, or a different heading. That is exactly
 how the HTA kept shipping a merged-away Refund tab under a green suite.
 
@@ -155,7 +156,7 @@ by `--markdown`; regenerate it rather than editing by hand.
 
 | Injected fault | Failures |
 | --- | --- |
-| refund rate `0.20` -> `0.21` | 120 |
+| refund rate `0.20` -> `0.21` | 124 |
 | schedule `Math.round` -> `Math.floor` | 64 |
 | port payment cap `120` -> `121` (HTA left at 120) | 60 |
 | port package cap `50` -> `49` (HTA left at 50) | 25 |
@@ -174,18 +175,20 @@ by `--markdown`; regenerate it rather than editing by hand.
 | bound the deposit at full price even when Payment 1 mirrors it | 18 |
 | reject a deposit EQUAL to the limit (`>=` instead of `>`) | 9 |
 | drop the Total Package Price reconciliation check entirely | 12 |
-| reconcile against `tripValue` instead of `totalPackagePrice` | 123 |
+| reconcile against `tripValue` instead of `totalPackagePrice` | 127 |
 | make the reconciliation error `failEarly`, losing the clamp write-back | 4 |
 | sum TPP over every package, ignoring the per-package hadTpp toggle | 5 |
 | restore `tppEach * count`, the phantom-TPP multiplication from af33718 | 5 |
-| drop the hadTpp eligibility gate so refunds leak onto non-TPP packages | 5 |
+| drop the hadTpp eligibility gate so refunds leak onto non-TPP packages | 6 |
 | default a missing hadTpp to false instead of true | 73 |
 | read the non-refundable rate from input again instead of fixed policy | 13 |
-| change the fixed non-refundable rate from 20% to 25% | 120 |
-| suppress the big total for a single selected package | 49 |
-| require Total Package Price even with a single package (UI-only derive) | 3 |
+| change the fixed non-refundable rate from 20% to 25% | 124 |
+| suppress the big total for a single selected package | 52 |
+| require Total Package Price even with a single package (UI-only derive) | 9 |
 | derive the total whenever it is blank, not only for a single package | 29 |
-| derive the single-package total from the wrong price row | 3 |
+| drop the implied-true rule so one package silently refunds $0.00 | 5 |
+| move the single-package price out of Receipt details in the web build only | 1 |
+| derive the single-package total from the wrong price row | 8 |
 | reword a field label in the HTA only (build-parity must catch it) | 1 |
 | drop the Number of Packages vs priced rows check entirely | 9 |
 | only reject when the count is SMALLER than the rows | 9 |
@@ -592,8 +595,45 @@ it is never silently ignored.
 
 Switching 3 -> 1 -> 3 **restores the typed total** rather than stranding a
 blank: `syncSinglePackageMode` stashes the operator's value before hiding the
-field and puts it back when the field returns. Reset clears the stash, so Clear
-never resurrects an old figure. Both builds implement this identically.
+field and puts it back when the field returns. The single-package Package
+Price field is stashed the same way across 1 -> 3 -> 1. Reset clears both
+stashes, so Clear never resurrects an old figure. Both builds implement this
+identically.
+
+### The single-package layout
+
+With ONE package the per-package card is not rendered at all. The price
+appears as a normal field in **Receipt details**, in the slot where Total
+Package Price sits for multi-package, and **both** checkboxes disappear with
+the card.
+
+That creates a trap worth stating plainly: the DOM default for an absent
+checkbox is `false`, and `Include this package in refund` defaults to
+unchecked. Hiding the card without further thought would make single-package
+refunds silently return **$0.00** - a worse defect than the layout problem
+being fixed.
+
+So both toggles are **implied true** when the count is 1, by one shared rule:
+
+```js
+TCSCalc.impliedSinglePackageToggles(count)
+  // -> { selected: true, hadTpp: true } when count === 1, else null
+```
+
+- `selected: true` because an unticked lone package refunds $0.00, which is
+  not an outcome anyone would ask for
+- `hadTpp: true` because a lone package without TPP is not refundable at all,
+  so the toggle has nothing to decide
+
+The rule applies only to controls that are **absent**. A caller that supplies
+`hadTpp: false` is still obeyed and still gets $0.00, so
+`computePartialRefund`'s API semantics are unchanged - there is a unit
+asserting exactly that. Both builds read their inputs the same way: use the
+checkbox if it exists, otherwise fall back to the implied value.
+
+Four parity scenarios drive this layout through both builds with no checkboxes
+present (`singlePackageLayout: true`), which is the only way the implied rule
+is actually exercised, and two mutation faults guard it.
 
 ---
 

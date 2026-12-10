@@ -282,6 +282,23 @@ var REFUND_NONREFUNDABLE_RATE = 0.20;
 /* Holds the operator's typed Total Package Price while single-package mode
    hides the field, so switching back to several packages restores it. */
 var stashedTotalPackagePrice = "";
+/* Same hazard for the single-package price field: typing a price at count 1,
+   switching to 3, and back must not lose it. */
+var stashedSinglePackagePrice = "";
+
+/* SINGLE-PACKAGE TOGGLES. Ported verbatim from calc.js
+   impliedSinglePackageToggles - keep the two in step.
+
+   With exactly one package neither per-package checkbox is on screen: the
+   price moves into Receipt details and the card disappears, because a lone
+   package that had no TPP is not refundable at all and an unticked lone
+   package would refund $0.00. An ABSENT checkbox reads as false, so without
+   this rule a one-package refund would silently return $0.00. */
+function impliedSinglePackageToggles(count) {
+  return parseInt(count, 10) === 1
+    ? { selected: true, hadTpp: true }
+    : null;
+}
 
 /* isNaN() alone does not reject Infinity, so every numeric field is checked
    with this before it reaches arithmetic, a loop, or an array allocation. */
@@ -644,6 +661,18 @@ function updatePartialPackageInputs() {
   }
 
   byId("errorBox3").innerHTML = "";
+  /* SINGLE-PACKAGE MODE: render NO card. The price is a normal field in
+     Receipt details and both toggles are implied, so a card here would
+     duplicate the input and show two checkboxes that cannot change the
+     outcome. Matches the web build, which returns before its card loop. */
+  if (impliedSinglePackageToggles(count)) {
+    wrap.innerHTML = "";
+    syncSinglePackageMode();
+    byId("summaryBox3").innerHTML = "";
+    byId("resultsBox3").innerHTML = "";
+    setPanelHeights();
+    return;
+  }
   for (i = 1; i <= count; i++) {
     html += '<div class="packageEntry">';
     html += '<div class="packageEntryTitle">Package ' + i + '</div>';
@@ -669,6 +698,8 @@ function syncSinglePackageMode() {
   var row = byId("partialTotalPackagePriceField");
   if (!row) return;
   var field = byId("partialTotalPackagePrice");
+  var singleRow = byId("partialSinglePackagePriceField");
+  var singleField = byId("partialSinglePackagePrice");
   var count = parseInt(byId("partialPackageCount").value, 10);
   if (count === 1) {
     /* Remember what the operator typed before hiding the field, so switching
@@ -679,8 +710,18 @@ function syncSinglePackageMode() {
     }
     row.style.display = "none";
     field.value = "";
+    if (singleRow) singleRow.style.display = "";
+    if (singleField && singleField.value === "" && stashedSinglePackagePrice !== "") {
+      singleField.value = stashedSinglePackagePrice;
+      stashedSinglePackagePrice = "";
+    }
   } else {
     row.style.display = "";
+    if (singleRow) singleRow.style.display = "none";
+    if (singleField && singleField.value !== "") {
+      stashedSinglePackagePrice = singleField.value;
+      singleField.value = "";
+    }
     if (field.value === "" && stashedTotalPackagePrice !== "") {
       field.value = stashedTotalPackagePrice;
       stashedTotalPackagePrice = "";
@@ -746,8 +787,16 @@ function calculatePartialRefund() {
     return;
   }
 
+  /* SINGLE-PACKAGE MODE: the price lives in Receipt details and no card is
+     on screen, so there are no checkboxes to read. The implied rule applies
+     to CONTROLS THAT ARE ABSENT - which is literally why they are implied -
+     so a caller that does supply the toggles is still obeyed, and the
+     engine's API semantics are unchanged. Matches calc.js exactly. */
+  var impliedToggles = impliedSinglePackageToggles(count);
+
   for (i = 1; i <= count; i++) {
     var priceInput = byId("partialPackagePrice" + i);
+    if (!priceInput && impliedToggles) priceInput = byId("partialSinglePackagePrice");
     var cancelInput = byId("partialPackageCancel" + i);
     var tppInput = byId("partialPackageHadTpp" + i);
     if (!priceInput) continue;
@@ -758,9 +807,11 @@ function calculatePartialRefund() {
       return;
     }
     prices.push(roundMoney(price));
-    selected.push(cancelInput && cancelInput.checked);
+    selected.push(cancelInput ? !!cancelInput.checked
+      : (impliedToggles ? impliedToggles.selected : false));
     /* A missing toggle means TPP, so existing behaviour is the default. */
-    hadTpp.push(tppInput ? !!tppInput.checked : true);
+    hadTpp.push(tppInput ? !!tppInput.checked
+      : (impliedToggles ? impliedToggles.hadTpp : true));
     totalPackagePrice += price;
   }
 
@@ -910,6 +961,8 @@ function resetPartialRefund() {
   /* Clear the stash as well, or Reset would resurrect a total the operator
      typed before the reset. */
   stashedTotalPackagePrice = "";
+  stashedSinglePackagePrice = "";
+  if (byId("partialSinglePackagePrice")) byId("partialSinglePackagePrice").value = "";
   byId("errorBox3").innerHTML = "";
   byId("summaryBox3").innerHTML = "";
   byId("resultsBox3").innerHTML = "";
@@ -1017,6 +1070,16 @@ window.onresize = function() { setPanelHeights(); };
               <label for="partialTotalPackagePrice">Total Package Price</label>
               <input id="partialTotalPackagePrice" type="text" value="" onkeyup="calculatePartialRefund()" />
               <div class="fieldHint">Does not include TPP.</div>
+            </div>
+            <!-- With ONE package the price belongs here, in the slot where
+                 Total Package Price sits for multi-package, rather than in a
+                 card below. Both per-package checkboxes are implied true by
+                 impliedSinglePackageToggles, because a lone package without
+                 TPP is not refundable and an unticked lone package would
+                 refund $0.00. -->
+            <div class="field" id="partialSinglePackagePriceField" style="display:none">
+              <label for="partialSinglePackagePrice">Package Price</label>
+              <input id="partialSinglePackagePrice" type="text" value="" onkeyup="calculatePartialRefund()" />
             </div>
             <div class="field">
               <label for="partialAmountPaid">Amount Paid</label>

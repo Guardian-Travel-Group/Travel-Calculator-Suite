@@ -246,8 +246,17 @@
     var count = parseInt(byId('partialPackageCount').value, 10);
     var entries = [];
     if (isNaN(count) || count < 1) return entries;
+
+    /* SINGLE-PACKAGE MODE. The price lives in Receipt details and no card -
+       and therefore neither checkbox - is on screen. The implied rule applies
+       to CONTROLS THAT ARE ABSENT, which is exactly why they are implied: a
+       caller that does supply a toggle is still obeyed, so the engine's API
+       semantics are unchanged. The HTA reads its inputs the same way. */
+    var implied = C.impliedSinglePackageToggles(count);
+
     for (var i = 1; i <= count; i++) {
       var priceEl = byId('partialPackagePrice' + i);
+      if (!priceEl && implied) priceEl = byId('partialSinglePackagePrice');
       var checkEl = byId('partialPackageCancel' + i);
       var tppEl = byId('partialPackageHadTpp' + i);
       /* A missing row is pushed as undefined so calc.js reproduces the HTA's
@@ -255,9 +264,9 @@
       if (!priceEl) { entries.push(undefined); continue; }
       entries.push({
         price: priceEl.value,
-        selected: !!(checkEl && checkEl.checked),
+        selected: checkEl ? !!checkEl.checked : (implied ? implied.selected : false),
         /* A missing toggle means TPP, matching the generated markup. */
-        hadTpp: tppEl ? !!tppEl.checked : true
+        hadTpp: tppEl ? !!tppEl.checked : (implied ? implied.hadTpp : true)
       });
     }
     return entries;
@@ -401,6 +410,17 @@
     setError(byId('errorBox3'), '');
     clear(wrap);
 
+    /* SINGLE-PACKAGE MODE: no card at all. The price is a normal field in
+       Receipt details and both toggles are implied by the shared engine, so
+       rendering a card here would duplicate the input and show two checkboxes
+       that cannot change the outcome. */
+    if (C.impliedSinglePackageToggles(count)) {
+      syncSinglePackageMode();
+      clear(byId('summaryBox3'));
+      clear(byId('resultsBox3'));
+      return;
+    }
+
     for (var i = 1; i <= count; i++) {
       var prior = previous[i - 1] || { price: '', selected: false, hadTpp: true };
 
@@ -417,7 +437,7 @@
       checkInput.checked = prior.selected;
       checkInput.addEventListener('change', calculatePartialRefund);
       check.appendChild(checkInput);
-      check.appendChild(document.createTextNode('Include in refund'));
+      check.appendChild(document.createTextNode('Include this package in refund'));
       head.appendChild(check);
 
       /* Second, INDEPENDENT toggle: did this package carry TPP? A package
@@ -431,7 +451,7 @@
       tppInput.checked = prior.hadTpp === undefined ? true : !!prior.hadTpp;
       tppInput.addEventListener('change', calculatePartialRefund);
       tppCheck.appendChild(tppInput);
-      tppCheck.appendChild(document.createTextNode('Had TPP'));
+      tppCheck.appendChild(document.createTextNode('This package had TPP'));
       head.appendChild(tppCheck);
       card.appendChild(head);
 
@@ -469,18 +489,35 @@
      The typed value is stashed first so switching 3 -> 1 -> 3 restores what
      the operator entered instead of stranding a blank. */
   var stashedTotalPackagePrice = '';
+  /* Same hazard as the total: typing a price at count 1, switching to 3, and
+     back must not lose it. Stashed on the way out, restored on the way in. */
+  var stashedSinglePackagePrice = '';
 
   function syncSinglePackageMode() {
     var wrap = byId('partialTotalPackagePriceField');
     if (!wrap) return;
     var field = byId('partialTotalPackagePrice');
+    var singleWrap = byId('partialSinglePackagePriceField');
+    var singleField = byId('partialSinglePackagePrice');
     var count = parseInt(byId('partialPackageCount').value, 10);
     if (count === 1) {
       if (field.value !== '') stashedTotalPackagePrice = field.value;
       wrap.style.display = 'none';
       field.value = '';
+      if (singleWrap) singleWrap.style.display = '';
+      /* Carry a price typed in the multi-package card 1 into the single-package
+         field, so 3 -> 1 keeps what the operator already entered. */
+      if (singleField && singleField.value === '' && stashedSinglePackagePrice !== '') {
+        singleField.value = stashedSinglePackagePrice;
+        stashedSinglePackagePrice = '';
+      }
     } else {
       wrap.style.display = '';
+      if (singleWrap) singleWrap.style.display = 'none';
+      if (singleField && singleField.value !== '') {
+        stashedSinglePackagePrice = singleField.value;
+        singleField.value = '';
+      }
       if (field.value === '' && stashedTotalPackagePrice !== '') {
         field.value = stashedTotalPackagePrice;
         stashedTotalPackagePrice = '';
@@ -497,6 +534,9 @@
     /* Clear the stash too, or Reset would resurrect a total the operator
        typed before the reset. */
     stashedTotalPackagePrice = '';
+    stashedSinglePackagePrice = '';
+    var singleField = byId('partialSinglePackagePrice');
+    if (singleField) singleField.value = '';
     setError(byId('errorBox3'), '');
     clear(byId('summaryBox3'));
     clear(byId('resultsBox3'));
@@ -507,7 +547,7 @@
 
   function initPartial() {
     byId('partialPackageCount').addEventListener('input', updatePartialPackageInputs);
-    ['partialTpp', 'partialTotalPackagePrice', 'partialAmountPaid'].forEach(function (id) {
+    ['partialTpp', 'partialTotalPackagePrice', 'partialSinglePackagePrice', 'partialAmountPaid'].forEach(function (id) {
       byId(id).addEventListener('input', calculatePartialRefund);
     });
     byId('btnCalcPartial').addEventListener('click', calculatePartialRefund);

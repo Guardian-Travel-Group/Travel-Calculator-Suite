@@ -331,7 +331,31 @@ var FAULTS = [
     note: 'would silently skip reconciliation on multi-package receipts'
   },
   {
-    /* B.T's point 6, fault 1: break the derive by reading the WRONG ROW.
+    /* B.T's fault 1: drop the implied-true rule so a single package, whose
+       checkboxes are not on screen, silently refunds $0.00. The DOM default
+       for an absent checkbox is false, which is exactly the trap this rule
+       exists to close. */
+    id: 'implied-single-package-toggles-dropped',
+    label: 'drop the implied-true rule so one package silently refunds $0.00',
+    file: 'web/assets/js/calc.js',
+    find: '    return parseInt(count, 10) === 1\n      ? { selected: true, hadTpp: true }\n      : null;',
+    replace: '    return null;',
+    note: 'without this, hiding the card makes single-package refunds pay nothing'
+  },
+  {
+    /* B.T's fault 2: move the Package Price field out of Receipt details in
+       ONE build only. Output parity cannot see field placement; this proves
+       the extended build-parity gate does. */
+    id: 'single-package-slot-moved-web-only',
+    label: 'move the single-package price out of Receipt details in the web build only',
+    file: 'web/Webapp.html',
+    find: '<div class="field" id="partialSinglePackagePriceField" style="display:none">',
+    replace: '<div class="field" id="partialSinglePackagePriceFieldMoved" style="display:none">',
+    note: 'placement drift in one build; invisible to output parity',
+    suite: 'build-parity'
+  },
+  {
+      /* B.T's point 6, fault 1: break the derive by reading the WRONG ROW.
        With one package there is only row 0, so summing every row instead
        would be invisible on a single-package receipt - this instead derives
        from a row that does not exist, which is the realistic slip. */

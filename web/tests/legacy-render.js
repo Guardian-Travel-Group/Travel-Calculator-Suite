@@ -61,6 +61,24 @@ function renderRefund(raw, now) {
 
 /* [HTA 721-746] */
 function renderPartialRefund(raw) {
+  /* SINGLE-PACKAGE LAYOUT: the card is not rendered, so neither checkbox
+     exists and the price comes from the Receipt details field. The web build's
+     readPackageEntries() applies the shared implied rule in exactly this
+     situation; reproduce that here so the comparison is like-for-like. */
+  if (raw.singlePackageLayout) {
+    var implied = TCSCalc.impliedSinglePackageToggles(raw.packageCount);
+    raw = {
+      packageCount: raw.packageCount,
+      tpp: raw.tpp,
+      totalPackagePrice: raw.totalPackagePrice,
+      amountPaid: raw.amountPaid,
+      packages: [{
+        price: raw.singlePackagePrice,
+        selected: implied ? implied.selected : false,
+        hadTpp: implied ? implied.hadTpp : true
+      }]
+    };
+  }
   var res = TCSCalc.computePartialRefund(raw);
   var field = clampedField(res.clampedPackageCount, raw.packageCount);
 

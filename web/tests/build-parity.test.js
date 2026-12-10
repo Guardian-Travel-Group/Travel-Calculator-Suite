@@ -333,6 +333,75 @@ check('panel headings match between builds', function () {
   assert.strictEqual(d, '', 'panel heading wording differs:' + d);
 });
 
+/* ---------- 8. dynamically built package-card text ---------- */
+check('package-card control labels match between builds', function () {
+  /* The per-package card is built in JAVASCRIPT in both builds, so its text
+     never appears in the static markup the checks above read. That blind spot
+     hid a real divergence: the HTA said "Include this package in refund" and
+     "This package had TPP" while the web build said "Include in refund" and
+     "Had TPP" - different words on the same two controls, under a green gate.
+
+     Both are extracted from source so no DOM is needed. */
+  function cardText(src) {
+    var out = [];
+    /* HTA: '...checkbox" onclick="calculatePartialRefund()" /> Include this...'
+       Anchored on the per-package checkbox ids so unrelated labels elsewhere in
+       the app (the Dark mode toggle, for one) are not dragged in. */
+    var re = /id="partialPackage(?:Cancel|HadTpp)'[^>]*\/>\s*([A-Z][A-Za-z0-9 ']{4,60}?)\s*<\/label>/g;
+    var m;
+    while ((m = re.exec(src))) out.push(decode(m[1]).trim());
+    /* web: createTextNode('Include in refund') */
+    var re2 = /createTextNode\(\s*'([^']{4,60})'\s*\)/g;
+    while ((m = re2.exec(src))) out.push(decode(m[1]).trim());
+    return out.sort().filter(function (v, i, a) { return a.indexOf(v) === i; });
+  }
+  var h = cardText(HTA);
+  var w = cardText(APPJS);
+  assert.ok(h.length >= 2, 'extracted too few HTA card labels: ' + JSON.stringify(h));
+  assert.ok(w.length >= 2, 'extracted too few web card labels: ' + JSON.stringify(w));
+  var d = diffSets('HTA', h, 'web (app.js)', w);
+  assert.strictEqual(d, '', 'package-card control wording differs:' + d);
+});
+
+/* ---------- 9. field PLACEMENT, not just field text ---------- */
+check('single package puts Package Price in Receipt details in both builds', function () {
+  /* Cody's layout rule: with ONE package the price is a normal field in the
+     Receipt details panel, and the per-package card (with both checkboxes)
+     disappears. Placement drift - the field living in a card in one build and
+     in the panel in the other - is exactly what this gate exists to stop, and
+     labels/hints/headings cannot see it. */
+  [['HTA', HTA], ['web', WEBAPP]].forEach(function (pair) {
+    var name = pair[0], src = pair[1];
+    assert.ok(/id="partialSinglePackagePriceField"/.test(src),
+      name + ' has no single-package Package Price slot in Receipt details');
+    /* Compare MARKUP positions, not the first textual mention: both builds
+       reference these ids in their script blocks long before the markup, so a
+       plain indexOf finds the JavaScript and reports a false divergence.
+       Anchor on the id="..." attribute form, which only appears in markup. */
+    var countAt = src.indexOf('id="partialPackageCount"');
+    var slotAt = src.indexOf('id="partialSinglePackagePriceField"');
+    var cardsAt = src.indexOf('id="partialPackageInputs"');
+    assert.ok(countAt !== -1 && slotAt !== -1 && cardsAt !== -1,
+      name + ' is missing one of the markup anchors');
+    assert.ok(slotAt > countAt && slotAt < cardsAt,
+      name + ' places the single-package price outside Receipt details');
+  });
+});
+
+check('both builds imply the per-package toggles when there is one package', function () {
+  /* With the card hidden there are no checkboxes to read, and the DOM default
+     for an absent include-in-refund control is FALSE - which would make a
+     one-package refund silently return $0.00. Both builds must therefore
+     imply both toggles true, and both must do it by calling the SAME shared
+     helper rather than each inventing the rule. */
+  assert.ok(/TCSCalc\.impliedSinglePackageToggles|impliedSinglePackageToggles/.test(HTA),
+    'the HTA does not use the shared implied-toggle helper');
+  assert.ok(/impliedSinglePackageToggles/.test(APPJS),
+    'the web build does not use the shared implied-toggle helper');
+  assert.ok(/function impliedSinglePackageToggles/.test(CALCJS),
+    'calc.js does not define the shared implied-toggle helper');
+});
+
 console.log('');
 console.log('checks: ' + checks);
 console.log('PASSED: ' + (checks - failures.length));

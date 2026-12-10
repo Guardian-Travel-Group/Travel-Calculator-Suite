@@ -449,6 +449,28 @@
      package rows against it. One source of truth. */
   var PARTIAL_MAX_PACKAGES = MAX_PACKAGES;
 
+  /* SINGLE-PACKAGE TOGGLES. With exactly one package, neither per-package
+     checkbox is shown: the price moves into Receipt details and the card
+     disappears, because a lone package that had no TPP is not refundable at
+     all and an unticked lone package would refund $0.00 - neither is an
+     outcome anyone would deliberately ask for.
+
+     The DOM default for an ABSENT checkbox is `false`, so a UI that simply
+     hides the card would make single-package refunds silently return $0.00.
+     That is a worse defect than the layout problem being fixed, so the rule
+     lives HERE, in the shared engine, and both builds call it rather than each
+     re-deciding it in their own UI layer.
+
+     This does NOT change the engine's API semantics: an explicit
+     `hadTpp: false` passed by a caller is still honoured and still yields
+     $0.00. The rule applies only when a UI is deciding what to COLLECT for a
+     package whose controls are not on screen. */
+  function impliedSinglePackageToggles(count) {
+    return parseInt(count, 10) === 1
+      ? { selected: true, hadTpp: true }
+      : null;
+  }
+
   /* [HTA 625-751] calculatePartialRefund().
      raw = { packageCount, tpp, amountPaid, totalPackagePrice,
              packages: [{ price: "<string>", selected: <bool>, hadTpp: <bool> }, ...] }
@@ -754,6 +776,7 @@
     PAYMENT_DEFAULTS: PAYMENT_DEFAULTS,
     PARTIAL_DEFAULTS: PARTIAL_DEFAULTS,
     PARTIAL_MAX_PACKAGES: PARTIAL_MAX_PACKAGES,
+    impliedSinglePackageToggles: impliedSinglePackageToggles,
     MAX_PAYMENTS: MAX_PAYMENTS,
     MAX_PACKAGES: MAX_PACKAGES,
     REFUND_NONREFUNDABLE_RATE: REFUND_NONREFUNDABLE_RATE

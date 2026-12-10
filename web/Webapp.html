@@ -156,6 +156,19 @@
               <span class="field__hint">Does not include TPP.</span>
             </div>
 
+            <!-- With ONE package the price belongs here, in the slot where
+                 Total Package Price sits for multi-package, rather than in a
+                 card below. Both per-package checkboxes are implied true by
+                 TCSCalc.impliedSinglePackageToggles, because a lone package
+                 without TPP is not refundable and an unticked lone package
+                 would refund $0.00. -->
+            <div class="field" id="partialSinglePackagePriceField" style="display:none">
+              <label for="partialSinglePackagePrice">Package Price</label>
+              <div class="input-money">
+                <input id="partialSinglePackagePrice" type="text" inputmode="decimal" autocomplete="off" value="" />
+              </div>
+            </div>
+
             <div class="field">
               <label for="partialAmountPaid">Amount Paid</label>
               <div class="input-money">
