@@ -242,11 +242,10 @@ by `--markdown`; regenerate it rather than editing by hand.
 | remove the deposit upper bound (dollar mode) | 29 |
 | bound the deposit at full price even when Payment 1 mirrors it | 18 |
 | reject a deposit EQUAL to the limit (`>=` instead of `>`) | 9 |
-| drop the Total Package Price reconciliation check entirely | 12 |
-| reconcile against `tripValue` instead of `totalPackagePrice` | 127 |
+| drop the Total Package Price reconciliation check entirely | 13 |
+| reconcile against `tripValue` instead of `totalPackagePrice` | 129 |
 | make the reconciliation error `failEarly`, losing the clamp write-back | 4 |
 | sum TPP over every package, ignoring the per-package hadTpp toggle | 5 |
-| restore `tppEach * count`, the phantom-TPP multiplication from af33718 | 5 |
 | drop the hadTpp eligibility gate so refunds leak onto non-TPP packages | 6 |
 | default a missing hadTpp to false instead of true | 73 |
 | read the non-refundable rate from input again instead of fixed policy | 13 |
@@ -254,14 +253,15 @@ by `--markdown`; regenerate it rather than editing by hand.
 | suppress the big total for a single selected package | 52 |
 | require Total Package Price even with a single package (UI-only derive) | 9 |
 | derive the total whenever it is blank, not only for a single package | 29 |
+| corrupt a payment line label in the shipping web build | 1 |
+| widen the payment allowlist into a catch-all pattern | 1 |
 | reword a runtime-built card label in the HTA only | 1 |
 | reword a runtime-built result label in the web build only | 1 |
 | drop the implied-true rule so one package silently refunds $0.00 | 5 |
 | move the single-package price out of Receipt details in the web build only | 2 |
 | derive the single-package total from the wrong price row | 8 |
 | reword a field label in the HTA only (build-parity must catch it) | 1 |
-| drop the Number of Packages vs priced rows check entirely | 9 |
-| only reject when the count is SMALLER than the rows | 9 |
+| drop the Number of Packages vs priced rows check entirely | 10 |
 | make the count/rows error `failEarly`, losing the clamp write-back | 5 |
 
 Two rows matter especially. The **HTA** cap row is the single most valuable
