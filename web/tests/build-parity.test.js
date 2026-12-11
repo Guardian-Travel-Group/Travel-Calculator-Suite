@@ -432,6 +432,133 @@ check('single package renders no card and no checkboxes in either build', functi
     'Total Package Price must be hidden at count 1 in both builds');
 });
 
+/* ---------- 11. PAYMENT tab, rendered (read-only observation) ---------- */
+
+/* KNOWN, PENDING-CODY DIVERGENCES ON THE PAYMENT TAB.
+   Both are cosmetic differences that already existed before this check was
+   written, and fixing either one is an edit INSIDE the Payment Calculator -
+   Cody's explicit boundary - so they are awaiting his decision.
+
+   This is an EXPLICIT ENUMERATION, not a pattern. Each entry names the exact
+   HTA text and the exact web text it is allowed to differ by, and the
+   substitution is applied as a whole-string replacement. Nothing else can
+   slip through: a third divergence, a reworded label, a missing line or a
+   changed amount all still fail. When Cody rules, delete the entry and the
+   check tightens with no other edit.
+
+     1. label separator - HTA "Deposit:" vs web "Deposit" (every payment row)
+     2. adjustment note - HTA "(final adjusted)" vs web "final adjusted",
+        which the web build renders as a styled badge rather than parentheses
+
+   Entry 2 was found BY this check on its first run, which is the point of
+   rendering rather than reading source. It is reported to B.T for Cody's
+   decision rather than quietly normalised away. */
+var PAYMENT_KNOWN_DIVERGENCES = [
+  { name: 'adjustment note parentheses', hta: '(final adjusted)', web: 'final adjusted' }
+];
+
+/* The label separator is positional rather than a fixed string, so it is
+   handled separately - still narrowly: a colon is only dropped where it sits
+   immediately before whitespace or the end, i.e. between a label and its
+   amount. It cannot absorb a wording change. */
+var ALLOW_PAYMENT_LABEL_COLON = true;
+
+function paymentNorm(list) {
+  var s = norm(list);
+  PAYMENT_KNOWN_DIVERGENCES.forEach(function (d) {
+    s = s.split(d.hta).join(d.web);
+  });
+  if (ALLOW_PAYMENT_LABEL_COLON) {
+    s = s.replace(/:(?=\s|$)/g, '');
+  }
+  /* Re-collapse after substitution. Removing text can leave a double space
+     behind, and a comparison that then differs only by whitespace would be a
+     FALSE DIFFERENCE - it would report drift that an operator cannot see, and
+     (worse) it would let a too-broad allowlist look narrow: the widening
+     mutant below was initially UNDETECTED only because the whitespace it left
+     behind made two otherwise-identical strings compare unequal. */
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+var PAYMENT_SHAPES = [
+  { name: 'default 2500 at 20% over 6, first matches deposit',
+    raw: { packagePrice: '2500', depositType: 'percent', depositPercent: '20',
+           totalPayments: '6', firstMatchesDeposit: 'yes' } },
+  { name: 'comma-formatted price 4,250 at 20% over 4',
+    raw: { packagePrice: '4,250', depositType: 'percent', depositPercent: '20',
+           totalPayments: '4', firstMatchesDeposit: 'yes' } },
+  { name: 'first payment does not match the deposit',
+    raw: { packagePrice: '2500', depositType: 'percent', depositPercent: '20',
+           totalPayments: '6', firstMatchesDeposit: 'no' } },
+  { name: 'fixed deposit amount rather than a percentage',
+    raw: { packagePrice: '3000', depositType: 'amount', depositAmount: '500',
+           totalPayments: '5', firstMatchesDeposit: 'no' } },
+  { name: 'uneven division that needs cent distribution',
+    raw: { packagePrice: '1000', depositType: 'percent', depositPercent: '10',
+           totalPayments: '3', firstMatchesDeposit: 'no' } },
+  { name: 'deposit above the package price is an error',
+    raw: { packagePrice: '1000', depositType: 'amount', depositAmount: '5000',
+           totalPayments: '3', firstMatchesDeposit: 'no' } }
+];
+
+check('payment output reads identically in both builds', function () {
+  /* THE DEFECT THIS CLOSES: parity.test.js compares payments through
+     legacy-render.js, a harness REIMPLEMENTATION, so the shipping app.js
+     payment rendering was never rendered or compared by any gate. Corrupting
+     a payment label in app.js left parity 727/0 and build-parity 17/0 fully
+     green - reproduced before this check was written.
+
+     This renders the REAL app.js against the REAL HTA. It is read-only
+     observation: no payment behaviour, markup, wording or arithmetic is
+     changed by adding it. */
+  PAYMENT_SHAPES.forEach(function (s) {
+    var hta = SANDBOX.runPayments(s.raw);
+    var web = RENDER.renderWebPayments(s.raw);
+    ['error', 'summary', 'results'].forEach(function (part) {
+      var h = paymentNorm(RENDER.textFromHtml(hta[part]));
+      var w = paymentNorm(web[part] || []);
+      assert.strictEqual(h, w,
+        'rendered payment ' + part + ' differs for ' + s.name +
+        '\n      HTA: ' + h.slice(0, 400) + '\n      web: ' + w.slice(0, 400));
+    });
+  });
+});
+
+check('the payment allowlist is narrow enough to still catch real drift', function () {
+  /* An allowlist that could swallow future divergence would be worse than no
+     check. This proves the exception only forgives the colon: the same
+     comparison, run against deliberately reworded and truncated payment text,
+     must still fail. */
+  var reworded = paymentNorm(['Deposit:', '$500.00', 'Instalment 1:', '$400.00']);
+  var original = paymentNorm(['Deposit:', '$500.00', 'Payment 1:', '$400.00']);
+  assert.notStrictEqual(reworded, original,
+    'the allowlist hides a WORDING change - it is too broad');
+
+  var missingLine = paymentNorm(['Deposit:', '$500.00']);
+  assert.notStrictEqual(missingLine, original,
+    'the allowlist hides a MISSING line - it is too broad');
+
+  var changedAmount = paymentNorm(['Deposit:', '$500.00', 'Payment 1:', '$401.00']);
+  assert.notStrictEqual(changedAmount, original,
+    'the allowlist hides a CHANGED amount - it is too broad');
+
+  /* A THIRD divergence of the same cosmetic family must still fail: only the
+     two enumerated entries are forgiven, not "cosmetic differences" in
+     general. */
+  var thirdDivergence = paymentNorm(['Deposit:', '$500.00', 'Payment 1:', '$400.00 (rounded)']);
+  assert.notStrictEqual(thirdDivergence, original,
+    'the allowlist forgives an UNENUMERATED difference - it is a pattern, not a list');
+
+  /* And the two known entries ARE forgiven. */
+  assert.strictEqual(paymentNorm(['Deposit:', '$500.00']),
+    paymentNorm(['Deposit', '$500.00']),
+    'the colon exception is not actually applying');
+  assert.strictEqual(paymentNorm(['Payment 6: $333.35 (final adjusted)']),
+    paymentNorm(['Payment 6 $333.35 final adjusted']),
+    'the adjustment-note exception is not actually applying');
+});
+
+
 /* ---------- 9. field PLACEMENT, not just field text ---------- */
 check('single package puts Package Price in Receipt details in both builds', function () {
   /* Cody's layout rule: with ONE package the price is a normal field in the

@@ -995,6 +995,69 @@ unit('non-finite money input is rejected, never rendered', function () {
   });
 });
 
+/* THE OTHER DIRECTION, AND WHY IT CANNOT BE TESTED AS AN ERROR.
+   Measurement showed 148 computePartialRefund calls across the suite: 139
+   with rows == count, 9 with rows < count, and NONE with rows > count. That
+   looked like a coverage gap, but probing the engine showed it is not
+   testable: computePartialRefund scans `for (i = 1; i <= count; i++)` over
+   the entries, mirroring the HTA's scan over the generated inputs, so entries
+   beyond the typed count are NEVER READ and prices.length can never exceed
+   count. The HTA truncates identically - verified by rendering both builds
+   with 3 priced rows and a count of 2: each reads exactly 2 and renders
+   Package 1 and Package 2 only.
+
+   So `prices.length !== count` and `prices.length > count` are the same
+   predicate in every reachable state. The mutant built on that difference was
+   an EQUIVALENT MUTANT and has been removed rather than given contrived
+   coverage; inventing a scenario to make it bite would have tested the test,
+   not the product.
+
+   What IS worth pinning is the truncation contract itself, since it is the
+   reason the guard only ever fires in one direction, and it is a silent
+   data-loss path: a row the operator priced is discarded. These assert the
+   observed behaviour in both builds so a future change to the scan bound
+   cannot pass unnoticed. */
+unit('entries beyond the typed count are not read', function () {
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '2', tpp: '481', amountPaid: '1000',
+    totalPackagePrice: '2000',
+    packages: [{ price: '1000', selected: true },
+               { price: '1000', selected: true },
+               { price: '1000', selected: true }]
+  });
+  assert.strictEqual(r.ok, true, 'count 2 with 3 priced rows should compute from 2');
+  assert.strictEqual(r.packages.length, 2,
+    'the third row must not be read: prices.length cannot exceed count');
+});
+
+unit('the discarded row does not reach the reconciliation sum', function () {
+  /* Proof that truncation happens BEFORE reconciliation: a total matching all
+     three rows is rejected against the two that were actually read. This is
+     the user-visible consequence of the scan bound. */
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '2', tpp: '481', amountPaid: '1000',
+    totalPackagePrice: '3000',
+    packages: [{ price: '1000', selected: true },
+               { price: '1000', selected: true },
+               { price: '1000', selected: true }]
+  });
+  assert.strictEqual(r.ok, false, 'a total covering the unread row must not reconcile');
+  assert.ok(/add up to \$2000\.00 but Total Package Price is \$3000\.00/.test(r.error || ''),
+    'expected reconciliation against the TWO rows read, got: ' + r.error);
+});
+
+unit('a single priced row under a higher count still errors in the singular', function () {
+  /* The guard's singular wording, in the direction that IS reachable. */
+  var r = TCSCalc.computePartialRefund({
+    packageCount: '3', tpp: '481', amountPaid: '1000',
+    totalPackagePrice: '1000',
+    packages: [{ price: '1000', selected: true }]
+  });
+  assert.strictEqual(r.ok, false, 'count 3 with 1 priced row must not compute');
+  assert.ok(/but 1 package price row is shown\./.test(r.error || ''),
+    'expected the SINGULAR row wording, got: ' + r.error);
+});
+
 unit('partial refund clamps package count in the calculation', function () {
   /* The clamp must still be APPLIED and REPORTED inside the calculation.
      This used to assert ok:true, which enshrined the phantom-TPP bug: a count

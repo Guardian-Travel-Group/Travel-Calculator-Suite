@@ -268,14 +268,16 @@ var FAULTS = [
     replace: '    totalTpp = roundMoney(tppEach * prices.length);',
     note: 'TPP is purchased per package; charging it on every row inflates the trip value'
   },
-  {
-    id: 'tpp-sum-uses-typed-count',
-    label: 'restore `tppEach * count`, the phantom-TPP multiplication from af33718',
-    file: 'web/assets/js/calc.js',
-    find: '    totalTpp = roundMoney(tppEach * tppPackageCount);',
-    replace: '    totalTpp = roundMoney(tppEach * count);',
-    note: 'the original $962 under-refund: a count above the rendered rows billed TPP for rows that never existed'
-  },
+  /* REMOVED: 'tpp-sum-uses-typed-count' (tppEach * count).
+     It was an EQUIVALENT MUTANT of the fault above, not a distinct failure
+     mode. Both mutate the same line, and `prices.length` and `count` differ
+     only when the priced rows and the typed count disagree - a state the
+     count/rows guard rejects before this line is reached. Measured rather
+     than argued: both variants were run in temp copies and produced the
+     IDENTICAL five-failure set, scenario names included. Keeping it inflated
+     the headline count without testing anything the surviving fault does not
+     already cover. The phantom-TPP regression it was named for is still
+     guarded by 'count-exceeds-rows' and by the eligibility gate fault. */
   {
     id: 'drop-hadtpp-eligibility-gate',
     label: 'drop the hadTpp eligibility gate so refunds leak onto non-TPP packages',
@@ -331,6 +333,32 @@ var FAULTS = [
     find: '    var deriveTotalPackagePrice = (count === 1 && totalPackagePriceRaw.replace(/\\s/g, "") === "");',
     replace: '    var deriveTotalPackagePrice = (totalPackagePriceRaw.replace(/\\s/g, "") === "");',
     note: 'would silently skip reconciliation on multi-package receipts'
+  },
+  {
+    /* qa-jim's round-9 blocking defect, as a permanent fault. Before the
+       rendered payment comparison existed this mutation left BOTH gates fully
+       green (parity 727/0, build-parity 17/0) because payments were only ever
+       compared through legacy-render.js, a harness reimplementation. It is the
+       payment-tab twin of the refund-card label faults. */
+    id: 'payment-label-drift-web',
+    label: 'corrupt a payment line label in the shipping web build',
+    file: 'web/assets/js/app.js',
+    find: 'lineItem(line.label, fm(line.amount), {',
+    replace: "lineItem(line.label + ' MUTATION', fm(line.amount), {",
+    suite: 'build-parity',
+    note: 'payment labels are rendered at runtime; only a rendered comparison sees them'
+  },
+  {
+    /* The allowlist itself must stay narrow. Widening it to swallow any
+       parenthesised note would let real drift through, so a mutation doing
+       exactly that must be caught by the allowlist's own guard check. */
+    id: 'payment-allowlist-widened',
+    label: 'widen the payment allowlist into a catch-all pattern',
+    file: 'web/tests/build-parity.test.js',
+    find: "    s = s.replace(/:(?=\\s|$)/g, '');",
+    replace: "    s = s.replace(/:(?=\\s|$)/g, '').replace(/\\([^)]*\\)/g, '');",
+    suite: 'build-parity',
+    note: 'an allowlist that absorbs unenumerated differences is worse than none'
   },
   {
     /* B.T's addition: reword a DYNAMICALLY BUILT label in ONE build only.
@@ -413,14 +441,18 @@ var FAULTS = [
     replace: '    if (false) {',
     note: 'a count above the priced rows bills phantom TPP and under-refunds'
   },
-  {
-    id: 'count-rows-allows-greater',
-    label: 'only reject when the count is SMALLER than the rows',
-    file: 'web/assets/js/calc.js',
-    find: '    if (prices.length !== count) {',
-    replace: '    if (prices.length > count) {',
-    note: 'the under-refunding direction (count > rows) is the dangerous one'
-  },
+  /* REMOVED: 'count-rows-allows-greater' (prices.length > count).
+     Also an EQUIVALENT MUTANT. The engine scans `for (i = 1; i <= count; i++)`
+     over the entries - mirroring the HTA's scan over the generated price
+     inputs - so entries beyond the typed count are never read and
+     prices.length CANNOT exceed count. `!== count` and `> count` are
+     therefore the same predicate in every reachable state. Verified by
+     instrumenting the guard across the whole suite (148 calls: 139 with
+     rows == count, 9 with rows < count, 0 with rows > count) and by rendering
+     both builds with 3 priced rows under a count of 2 - each reads exactly 2.
+     Rather than invent a scenario to make a dead branch bite, the truncation
+     contract is now asserted directly in parity.test.js, including the silent
+     data-loss consequence that a priced row is discarded. */
   {
     id: 'count-rows-fail-early',
     label: 'make the count/rows error `failEarly`, losing the clamp write-back',

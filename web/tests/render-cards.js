@@ -93,6 +93,39 @@ function renderWebRefund(raw) {
   };
 }
 
+/* Render the REAL web build's PAYMENT output. The payment path had the same
+   blind spot the refund path used to have: parity.test.js routes payments
+   through legacy-render.js, a harness reimplementation, so the shipping
+   app.js payment rendering was never compared to anything. A corrupted
+   payment label passed both gates. This renders the real thing.
+
+   READ-ONLY with respect to the Payment Calculator: it calls the existing
+   calculatePayments and reads the text back. No payment code, markup,
+   wording or arithmetic is touched. */
+function renderWebPayments(raw) {
+  var ctx = bootWeb();
+  var document = ctx.document;
+
+  function set(id, value) {
+    var el = document.getElementById(id);
+    if (el && value !== undefined) el.value = String(value);
+  }
+  set('packagePrice', raw.packagePrice);
+  set('depositType', raw.depositType === undefined ? 'percent' : raw.depositType);
+  set('depositPercent', raw.depositPercent);
+  set('depositAmount', raw.depositAmount);
+  set('totalPayments', raw.totalPayments);
+  set('firstMatchesDeposit', raw.firstMatchesDeposit === undefined ? 'yes' : raw.firstMatchesDeposit);
+
+  ctx.app.calculatePayments();
+
+  return {
+    error: miniDom.visibleText(document.getElementById('errorBox1')),
+    summary: miniDom.visibleText(document.getElementById('summaryBox1')),
+    results: miniDom.visibleText(document.getElementById('resultsBox1'))
+  };
+}
+
 function bootWeb() {
   var calcSrc = fs.readFileSync(path.join(REPO, 'web/assets/js/calc.js'), 'utf8');
   var appSrc = fs.readFileSync(path.join(REPO, 'web/assets/js/app.js'), 'utf8');
@@ -165,6 +198,7 @@ function renderHtaCards(count, values) {
 module.exports = {
   renderWebCards: renderWebCards,
   renderWebRefund: renderWebRefund,
+  renderWebPayments: renderWebPayments,
   renderHtaCards: renderHtaCards,
   textFromHtml: textFromHtml
 };

@@ -43,8 +43,8 @@ web/
   tests/
     hta-sandbox.js        loads the real HTA's <script> into a stubbed DOM
     legacy-render.js      re-renders the port's output as the HTA's HTML
-    parity.test.js        727 assertions: port vs. live HTA code
-    build-parity.test.js  17 checks: the two builds' USER-VISIBLE STRINGS
+    parity.test.js        730 assertions: port vs. live HTA code
+    build-parity.test.js  19 checks: the two builds' USER-VISIBLE STRINGS
     mini-dom.js           a DOM small enough to run app.js in Node
     render-cards.js       renders both builds for the dynamic comparisons
     capture-refund-golden.js  regenerates fixtures/refund-golden.json
@@ -108,11 +108,11 @@ both implementations over the same inputs, and asserts the resulting
 error / summary / results HTML is **identical string-for-string** — so a drift
 of one cent, one label, or one validation message fails the run.
 
-Current status: **727 passed, 0 failed** (578 scenarios compared against live
-HTA code, 93 compared against the captured 513f990 refund golden, + 56 unit
+Current status: **730 passed, 0 failed** (578 scenarios compared against live
+HTA code, 93 compared against the captured 513f990 refund golden, + 59 unit
 invariants).
 
-A second gate, `build-parity.test.js`, is **17 checks, 0 failed**. It compares
+A second gate, `build-parity.test.js`, is **19 checks, 0 failed**. It compares
 what an OPERATOR READS in each build and is the only gate that can see UI
 drift. Output parity cannot: both builds share `calc.js`, so they agree on
 arithmetic even while one of them is showing a different tab set, different
@@ -130,6 +130,31 @@ It works in two layers, because one is not enough:
   them. Both builds are therefore RENDERED and their visible text diffed:
   the web build runs its real `app.js` against `mini-dom.js`, the HTA runs
   its real builder in the sandbox.
+
+Rendered comparison covers **both tabs**. The payment tab was added after an
+independent review found the refund-tab hole still open one tab over:
+`parity.test.js` routes payments through `legacy-render.js`, a harness
+*reimplementation*, so the shipping `app.js` payment rendering was never
+rendered or compared by any gate. Corrupting a payment line label left parity
+at 727/0 and build-parity at 17/0 — both fully green with a visibly broken
+label in the shipping build. That mutation is now fault
+`payment-label-drift-web` and is DETECTED.
+
+Two **known cosmetic divergences** on the payment tab are allowlisted pending
+a decision from Cody, because fixing either is an edit inside the Payment
+Calculator and that tab is off limits without his say-so:
+
+| HTA | web build |
+|---|---|
+| `Deposit:` (colon after every payment label) | `Deposit` |
+| `(final adjusted)` | `final adjusted`, rendered as a styled badge |
+
+The allowlist is an **explicit two-entry enumeration**, not a pattern. A third
+divergence, a reworded label, a missing line, a changed amount or a reordered
+row all still fail, and a dedicated check asserts exactly that — so the
+allowlist cannot quietly widen. Fault `payment-allowlist-widened` mutates it
+into a catch-all and is DETECTED. When Cody rules on the two entries, delete
+them and the check tightens with no other edit.
 
 That second layer exists because the first one reported green while the two
 builds disagreed on both checkbox labels and on the entire shape of the
@@ -169,7 +194,32 @@ the live HTA, and **exits non-zero if any fault goes undetected**. Most faults
 are judged by `parity.test.js`. Faults that change only user-visible TEXT in
 one build are judged by `build-parity.test.js` instead, because output parity
 is blind to them by construction - the `reword a field label in the HTA only`
-row exists specifically to prove that gate bites. The table below is generated
+row exists specifically to prove that gate bites.
+
+**On the fault count.** It is **39**, and it was 39 before this round too, but
+the composition changed and the earlier number was partly inflated. Two faults
+were removed as EQUIVALENT MUTANTS - different source edits that cannot
+produce different outcomes, so they tested nothing the surviving faults did
+not already cover:
+
+- `tpp-sum-uses-typed-count` duplicated `tpp-sum-ignores-eligibility`. Both
+  mutate the same line; `prices.length` and `count` differ only in a state the
+  count/rows guard rejects before that line runs. Measured, not argued: both
+  variants produced the identical five-failure set, scenario names included.
+- `count-rows-allows-greater` narrowed the guard to `prices.length > count`,
+  but the engine scans `for (i = 1; i <= count; i++)`, so entries beyond the
+  typed count are never read and `prices.length` cannot exceed `count`. The
+  two predicates are identical in every reachable state. Verified by
+  instrumenting the guard across the suite (148 calls: 139 with rows == count,
+  9 with rows < count, **0** with rows > count) and by rendering both builds
+  with 3 priced rows under a count of 2 - each reads exactly 2.
+
+Rather than invent scenarios to make a dead branch bite, the truncation
+contract is now asserted directly in `parity.test.js`, including its
+user-visible consequence: a priced row beyond the typed count is silently
+discarded, and a total covering it fails reconciliation. Two payment faults
+replaced the removed pair, so the headline is unchanged by coincidence, not by
+padding. The table below is generated
 by `--markdown`; regenerate it rather than editing by hand.
 
 | Injected fault | Failures |
